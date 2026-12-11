@@ -1,20 +1,15 @@
 # Project Agent Instructions
 
-These instructions apply to all work in this repository.
-
-`CLAUDE.md` and `AGENTS.md` are intentionally duplicated so Claude Code and
-Codex receive the same project guidance. Any change to one file must be mirrored
-in the other in the same edit.
+These instructions govern all repository work. Keep `CLAUDE.md` and `AGENTS.md`
+identical so Claude Code and Codex receive the same guidance. Mirror changes
+in the same edit.
 
 ## Core Mandate
 
-This is an academic research project in quantitative macroeconomics, spatial
-economics, urban economics, and household finance. The model studies how
-housing costs affect fertility, tenure choice, and spatial sorting over the
-lifecycle.
-
-Work in this repository should meet professional research standards appropriate
-for a top-five or top-field economics journal. That means:
+This project studies how housing costs affect fertility, tenure choice, and
+spatial sorting over the life cycle. It draws on quantitative macroeconomics,
+spatial and urban economics, and household finance. Work should meet the
+professional standards of a top-five or top-field economics journal.
 
 - Treat equations, definitions, calibration targets, and empirical claims as
   objects that must be checked, not prose to be smoothed over.
@@ -31,13 +26,11 @@ for a top-five or top-field economics journal. That means:
 
 ## Research Judgment Under Challenge
 
-Treat an author objection or proposed explanation as a reason to check the
-relevant evidence, not as a reason to change the conclusion automatically.
-When revising a research judgment, state which evidence changed it. When the
-evidence still supports the original judgment, explain that position clearly.
-Do not return to an earlier model specification just because a new result is
-disappointing or difficult to diagnose. Respect author choices about which
-specification to pursue while keeping factual and mathematical claims accurate.
+Check evidence when the author objects or proposes an explanation. Identify
+what evidence changed a judgment or explain why it still holds. Disappointing
+or hard-to-diagnose results alone do not justify reverting a specification.
+Honor the author's specification choices and keep factual and mathematical
+claims accurate.
 
 ## Mandatory Startup
 
@@ -51,13 +44,12 @@ context in this order:
 
 Rules:
 
-- Treat `memory/` notes as first-pass working context.
-- Treat transcript bundles under `memory/transcripts/` as evidence, not
-  canonical truth.
-- If memory files are unavailable, state that and fall back to
-  `CALIBRATION_STATUS.md` plus `SESSION_DIARY.md`.
-- Do not orient by broad directory scans alone. This repository contains many
-  generated logs, archived outputs, and obsolete exploratory files.
+- Use `memory/` notes as first-pass context and `memory/transcripts/` bundles
+  as noncanonical evidence.
+- If memory files are unavailable, say so and use `CALIBRATION_STATUS.md`
+  plus `SESSION_DIARY.md`.
+- Broad directory scans alone cannot establish context amid generated logs,
+  archived outputs, and obsolete exploratory files.
 
 ## Source Of Truth
 
@@ -303,140 +295,112 @@ be stated and recoverable.
 
 ## Delegation And Cost Discipline
 
-Delegate code implementation and fixes to cheaper model-selected workers.
-The lead owns specification, review, coordination and scientific verification
-rather than writing the implementation. Inherited frontier-model subagents are
-not the default coding route; select the least expensive adequate worker.
-
-Default to routing work to the least expensive adequate worker. Spend the lead's
-budget on economics, identification, calibration judgment, specification, and
-final review; send volume and independent passes to model-selected workers. The
-full routing table and the Torch cluster and Codex procedures live in
-`docs/workflow/delegation_and_cluster_playbook.md`.
+Delegate code implementation and fixes to the least expensive adequate
+model-selected workers. Use the same cost standard for volume work and
+independent passes. The lead owns specification, review, coordination,
+scientific verification, and judgment on economics, identification, and
+calibration. Verify delegated calibration conclusions against the
+target-fit table and identification standards above. Keep worker prompts
+bounded, use the repository task template, and verify outputs before reporting
+completion. Store current model IDs and reasoning effort settings only in
+`ops/codex-workers/config/models.env`.
+See `docs/workflow/delegation_and_cluster_playbook.md` for routing, Torch and
+Codex procedures.
 
 Default routing:
 
-- Codebase search, grounding, log parsing, and table building: a read-only fast
+- Code search, grounding, log parsing, and table building use the read-only fast
   profile through `ops/codex-workers/scripts/codex-worker.sh`.
-- Scoped implementation and independent diagnosis: a model-selected worker
-  profile through the same wrapper, with exclusive file ownership.
-- Tiny one-shot mechanical work: the fastest reviewed profile, only where
-  skipping deep validation is acceptable.
-- Built-in subagents: use for convenient in-thread parallelism and shared
-  context, but do not assume they use a cheaper model because the spawn tool
-  does not expose model selection.
-- Individual model or equilibrium runs may run locally on one core, including
+- Scoped implementation and independent diagnosis use a model-selected profile
+  through the same wrapper, with exclusive file ownership.
+- Tiny one-shot mechanical tasks use the fastest reviewed profile if deep
+  validation can be skipped.
+- Use built-in subagents for shared context and parallel work. Do not assume
+  cost savings without explicit model selection.
+- An individual model or equilibrium run can run locally on one core, including
   overnight, with explicit time and memory budgets. Limit Numba, BLAS and OpenMP
   to one thread. Use Torch for long batches, calibration sweeps, grid or DE
-  searches, and parallel computation, smoke-tested first (see Long-Run Search
-  Safety). Duration alone does not require moving an individual run to Torch.
-- Model-critical numerics — the SMM objective, the solver, the discrete-time
-  down-payment `(1 - phi)` threshold, the KFE, and target measurement — stay
-  with the lead, or a delegated diff to that code is verified line by line
-  against the mathematical specification before it is trusted. This is where
-  this repository's past bugs originated.
+  searches, and parallel computation. Smoke-test first (see Long-Run Search
+  Safety). Duration alone does not require Torch for an individual run.
+- The lead owns model-critical numerics or verifies delegated diffs line by line
+  against the mathematics before relying on them. Past bugs arose here, in the
+  SMM objective, solver, discrete-time down-payment `(1 - phi)` threshold, KFE,
+  and target measurement.
 
-Context-minimal worker exception: a worker launched through the repository
-wrapper with `context_mode=minimal` may skip Mandatory Startup only when its
-prompt is tightly bounded and the task does not interpret economics,
-calibration, targets, model results, or model code. Typical eligible tasks are
-formatting, file location, log reduction, and deterministic extraction. If the
-scope expands into substantive model or research judgment, the worker must stop
-and be relaunched with full context.
-
-Balanced routing, not blind delegation: the lead never hands off identification
-or calibration judgment, and never accepts a delegated calibration conclusion
-without checking the target-fit table and identification against the standards
-above. Worker prompts must be bounded and use the repository task template;
-verify delegated output before reporting it as done. Keep current model IDs and
-reasoning levels in `ops/codex-workers/config/models.env`, not in this file.
+A repository-wrapper worker with `context_mode=minimal` may skip Mandatory
+Startup only on a tightly bounded task without interpretation of economics,
+calibration, targets, model results, or model code. Examples include formatting,
+file location, log reduction, and deterministic extraction. Stop and relaunch
+with full context if substantive model or research judgment becomes necessary.
 
 ### Autonomous Routing And Progress Control
 
-Basic model-fact questions are direct lookups, not delegated research tasks.
-Keep a compact, source-linked facts section at the top of each active analysis
-README, recording the reference identity, units, core distributions, rules and
-verified results. Update it when evidence is first verified. Answer from that
-section or already verified conversation context immediately; use at most a
-narrow direct read for a missing fact. Do not launch a worker, repeat an audit,
-rerun extraction or delay the answer for bookkeeping. Recheck underlying evidence
-only when identity has changed, evidence conflicts, or the requested fact is new;
-state that specific reason. This fast path takes precedence over default worker
-routing for routine retrieval. Never invent a missing cached fact.
+Atop each active analysis README, maintain compact, source-linked facts
+(reference identity, units, core distributions, rules, verified results).
+Update upon first verification. Answer routine facts immediately from this
+section or verified conversation context. Use at most one narrow direct read
+for a missing fact.
+Skip workers, repeat audits or extraction, and bookkeeping delays. Recheck
+evidence only for changed identity, conflict, or new facts, and state why.
+Never guess missing facts. This path overrides default delegation.
 
-Presentation readouts use the explicit saved-result index under
-`output/model/production/`. Keep selected 2007, 2023 and transition snapshots,
-complete fit/parameter tables and standard plots ready for direct local reads.
-Routine requests for these objects must not trigger delegation, conversation
-retrieval, cluster access, model imports, source reconstruction or new solves.
-Use `code/model/tools/read_results.py` first; report a missing artifact or
-unresolved certification immediately rather than starting a recovery mission.
-Update selected pointers explicitly when a better result is chosen, preserving
-previous identities and verification status. A newer diagnostic or provisional
-best does not silently replace a selected presentation baseline. Cached reads
-should take milliseconds; saved-data plot regeneration should take seconds.
-The default transition figures follow the retained September 14 presentation:
-the fertility-fit panel and the four-panel fertility, household heads, total
-housing and house-price display. Reuse that visual design with current saved
-values; keep supplemental diagnostics separately named and do not substitute
-them for the standard figures. Never extrapolate an unsaved horizon.
+Use the saved-result index under `output/model/production/`. Keep selected 2007,
+2023, and transition snapshots, full fit and parameter tables, and standard plots
+ready for direct local reads. Run `code/model/tools/read_results.py` first. For
+routine readouts, skip delegation, conversation retrieval, cluster access, model
+imports, source reconstruction, and new solves. Report missing artifacts or
+unresolved certification immediately without starting recovery. Update the
+index pointers explicitly when selecting a replacement, preserving prior
+identities and verification status. A newer diagnostic or
+provisional best never silently replaces a presentation baseline. Cached reads
+should take milliseconds and saved-data plot regeneration seconds. Use the
+retained September 14 designs and current saved values for the fertility-fit
+panel and the four-panel fertility, household heads, total housing, and
+house-price display. Name supplemental diagnostics separately and retain the
+standard figures. Never extrapolate an unsaved horizon.
 
-Routing is the lead agent's responsibility. The user should normally state the
-outcome, any deadline or urgency, and any non-negotiable constraints; do not
-ask the user to select a model or worker profile when that choice can be made
-from the routing table.
+The user normally supplies the outcome, deadline or urgency, and hard
+constraints. The lead chooses the route and asks about models or profiles only
+if the table is insufficient. Classify the judgment and evidence needed before
+delegating. By default, route bounded file searches, deterministic extraction,
+routine edits, and well-specified code changes to the least expensive adequate
+model-selected worker. Answer brief questions when the current context suffices,
+and keep a task with the lead if doing it takes less time than handing it off.
+The lead decides economic interpretation, identification, specification,
+conflicting evidence, high-impact changes, and open-ended science regardless of
+prompt length, with bounded search or coding delegated as needed. The lead
+defines the question, inspects cited evidence or diffs, and runs the smallest
+relevant check.
 
-For each request, first decide what judgment is needed and how much evidence
-must be read. Route bounded file searches, deterministic extraction, routine
-edits, and well-specified code changes to the cheapest adequate model-selected
-worker by default. Keep the lead's own tool use narrow: define the question,
-inspect the worker's cited evidence or diff, run the smallest relevant check,
-and make the final decision. A short answer already supported by the current
-context, or a tiny task whose handoff costs more than doing it, can stay with
-the lead. Do not equate a short prompt with an easy task: economic interpretation,
-identification, model specification, contradictory evidence, high-impact
-changes, and open-ended scientific questions require lead judgment even if
-their initial search or coding can be delegated.
+Workers report evidence and uncertainty and stop if the task needs an economic
+assumption, changes a target or model contract, finds conflicting sources, or
+reaches a search or time limit. The lead resolves the issue or assigns a newly
+scoped pass at the needed capability. No guessing, silent expansion, or
+automatic frontier escalation. After the smallest
+useful check, ask Tommaso about material ambiguity, pause dependent decisions,
+and continue independent work. Label assumptions and provisional results.
+Apply the same evidence and verification standards at every cost. Check cited
+lines and outputs for routine work, run targeted code checks, and follow the
+model-critical review above. Answer concisely with
+links to auditable evidence.
 
-Workers must stop and report evidence and uncertainty when the scoped task
-requires an economic assumption, changes the target or model contract, finds
-conflicting sources, or exceeds its search or time limit. The lead then resolves
-the question or assigns a newly scoped pass at the needed capability. Do not let
-a worker guess, silently broaden the search, or automatically escalate every
-task to a frontier model. If a material ambiguity remains after the smallest
-useful evidence check, ask Tommaso directly and pause the dependent decision;
-continue any independent work. Never fill a missing premise with an unmarked
-assumption or present a provisional result as complete. Lower-cost routing must
-not lower the standard of evidence or verification. Review in proportion to
-risk: check cited lines and output for routine work, run a targeted check for
-code, and verify model-critical diffs line by line against the mathematics.
-Keep user-facing answers concise and link the evidence needed to audit them.
+Tommaso authorizes proactive parallel work. Use as many workers as have useful
+independent tasks or distinct verification roles, up to the agent limit. Assign
+bounded scopes, separate deliverables, and exclusive write ownership. Specify
+how the lead will verify and combine results. Skip duplicate or low-value work.
 
-Before delegating, classify the work and choose the least expensive adequate
-route. Do not delegate a task that the lead can complete more quickly than the
-handoff would take. Tommaso authorizes proactive parallel work up to the available
-agent limit whenever it helps; there is no one-worker default. Use as many
-workers as have useful independent tasks or distinct verification roles. Give
-each worker a bounded scope and separate deliverable, each write-capable worker
-exclusive file ownership, and state how the lead will verify and combine the
-results. Do not fill slots with duplicate broad inquiries or work that adds no
-value.
+Before nontrivial delegation, announce route, reason, time limit and stop
+condition in one line. Use the wrapper profile's default limit unless an
+explicit override is justified. At the limit, return best result, unresolved
+items and next decision. Retry only after materially changing hypothesis, scope,
+or method. Never silently restart, broaden, or multiply work.
 
-Before a nontrivial delegation, send one concise progress line containing the
-selected route, the reason, the time limit, and the stop condition. Use the
-wrapper's default profile time limit unless the task itself justifies an
-explicit override. On reaching that limit, return the best available result,
-what remains unresolved, and the next decision; do not silently restart,
-broaden, or multiply the work. A second attempt requires a materially changed
-hypothesis, scope, or method.
-
-Use a short status format for work that can outlast one interaction:
-`phase | elapsed | route | artifact/evidence | next decision`. For a request
-marked urgent or time-critical, default to a bounded read-only investigation or
-a small verified edit; do not initiate a broad audit, full-context fan-out, or
-long computation without saying so first. Long batches and parallel numerical
-work belong on Torch; individual one-core runs may run locally. Both require
-explicit budgets, checkpoints and health checks, not an open-ended agent task.
+For work that may outlast one interaction, report
+`phase | elapsed | route | artifact/evidence | next decision`. For urgent or
+time-critical work, default to a bounded read-only investigation or small
+verified edit. Announce any broad audit, full-context fan-out, or long computation
+before starting. Local and Torch runs require explicit budgets, checkpoints,
+and health checks.
 
 ## Economic And Numerical Standards
 
