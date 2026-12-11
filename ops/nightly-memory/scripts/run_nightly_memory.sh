@@ -7,6 +7,32 @@ usage() {
     exit 1
 }
 
+generated_block_digest() {
+    "${python_bin}" - "${daily_file}" <<'PY'
+import hashlib
+import sys
+
+try:
+    with open(sys.argv[1], "rb") as note:
+        lines = note.readlines()
+except OSError as error:
+    sys.exit(str(error))
+
+begin = [i for i, line in enumerate(lines) if line.rstrip(b"\n") == b"<!-- BEGIN GENERATED -->"]
+end = [i for i, line in enumerate(lines) if line.rstrip(b"\n") == b"<!-- END GENERATED -->"]
+if len(begin) != 1 or len(end) != 1 or begin[0] >= end[0]:
+    sys.exit("Expected exactly one ordered pair of standalone generated-block markers.")
+
+print(hashlib.sha256(b"".join(lines[begin[0]:end[0] + 1])).hexdigest())
+PY
+}
+
+fail_generated_block_check() {
+    printf 'FAILED: %s\n' "$1" > "${summary_status_file}"
+    printf '\n[nightly-memory] %s\n' "$1" >> "${summary_log}"
+    exit 1
+}
+
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root_default="$(cd "${script_dir}/../../.." 2>/dev/null && pwd || true)"
 repo_root="${AGENT_REPO_ROOT:-${repo_root_default}}"
@@ -198,6 +224,10 @@ EOF
     fi
     codex_args+=(-)
 
+    if ! generated_block_before="$(generated_block_digest 2> "${summary_log}")"; then
+        fail_generated_block_check "daily note or generated-block markers missing or invalid before Codex summary"
+    fi
+
     set +e
     "${codex_bin}" "${codex_args[@]}" \
         < "${prompt_file}" \
@@ -218,6 +248,13 @@ EOF
         } >> "${summary_log}"
         printf 'FAILED: codex summary exit %s\n' "${codex_status}" > "${summary_status_file}"
         exit "${codex_status}"
+    fi
+
+    if ! generated_block_after="$(generated_block_digest 2>> "${summary_log}")"; then
+        fail_generated_block_check "daily note or generated-block markers missing or invalid after Codex summary"
+    fi
+    if [[ "${generated_block_before}" != "${generated_block_after}" ]]; then
+        fail_generated_block_check "daily note generated block changed during Codex summary"
     fi
 
     printf 'OK\n' > "${summary_status_file}"

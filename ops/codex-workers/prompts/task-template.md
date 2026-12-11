@@ -22,11 +22,16 @@ Specify the deliverable and the information the final response must contain.
 
 ## Verification
 
-Specify the checks to run, or state explicitly when no check should be run.
+Specify a concrete check and its expected result. In the final report, state the
+actual result; if the check was not run, give the reason and the evidence the
+lead should use to verify the result.
 
-## Stop and report if
+## Blockers and when to stop
 
 List blockers, ambiguous requirements, unexpected existing changes, unsafe
 actions, conflicting evidence, missing premises, or conditions that require
 the caller's or author's decision. State the exact uncertainty and which result
-it could change; do not guess or claim completion while it is unresolved.
+it could change; do not guess or claim completion while it is unresolved. Pause
+only work that depends on the blocker and continue other authorized independent
+work. Stop and report when safety, authority, scope, or time limits require a
+full stop; never guess, silently broaden the task, or exceed those limits.
