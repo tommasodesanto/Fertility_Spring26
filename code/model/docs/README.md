@@ -1,5 +1,17 @@
 # `code/model/docs/`
 
+## Start with one household
+
+[Reading the housing and fertility model](READ_THE_MODEL.md) follows a
+26-year-old renter from a budget constraint to the Bellman equation, the
+population distribution, equilibrium, calibration and a dated transition.
+Start with part 1. The [state reader](../tools/read_household.py) and
+[Bellman exercise](../tools/rebuild_household.py) use the October 5 Estate A
+archive on Tommaso's Mac. The December transition has a separate source trail
+in part 5. The worked numbers can also be followed on paper.
+
+## Earlier two-location model
+
 Two HTML guides to the Python model code:
 
 - **[`architecture.html`](architecture.html)** — dry reference doc. Top-to-bottom file-by-file
