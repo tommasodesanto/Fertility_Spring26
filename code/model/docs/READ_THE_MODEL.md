@@ -2,11 +2,16 @@
 
 A childless renter is 26 and has zero financial wealth. If a child arrives this period, the household wants more space. **Does that make buying more likely?**
 
-Write down a prediction. Now open [the six housing choices in the solver](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L375). Look for `vals[0]`, `for tn in range(1, nt)` and `probs`. There is one rental alternative and five sizes of owned homes. The household can change the size of its rental. Wanting more space and wanting to own are different decisions.
+Write down a prediction. Open [the line that values renting](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L383). The zero in `vals[0]` stands for renting. Just below, [the loop over `tn`](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L387) considers buying two, four, six, eight or ten rooms. The renter can also choose the size of the rental. **Wanting more space and wanting to own are different decisions.**
 
-We will explain one surprising answer all the way down to the arithmetic. Then we will follow this household's contribution to aggregate births and housing demand, see which equation determines price, and find out what changes when the economy moves through calendar time.
+By the end you will be able to trace the household's decisions into aggregate births and housing demand, explain which equation determines the price, and follow a change in that price through time.
 
-**How to use this guide.** Give the first sitting 15 minutes. Stop when you can explain the two probability rows and balance the renter's budget. Keep your editor beside the text. At each reading stop, find the named line, predict what it will do and check the answer. When a file opens at the top, use the function name or go to the printed line number. The exercises only read saved data. You can do the first pass with pencil and paper.
+**Start with [part 1](#1-read-a-household).** Give it 15 minutes. Stop when you can explain the two probability rows and balance the renter's budget.
+
+In the HTML edition, a source link opens the file at the line under discussion. Select the path to see where the file lives. **Close** returns you to the passage, and **Contents** moves between lessons. You can work through the guide offline. Running the optional Python exercises requires the original archive on Tommaso's Mac.
+
+<details>
+<summary>What should I be able to explain after each sitting?</summary>
 
 | Sitting | What to do with the code | What you should be able to explain without notes |
 |---|---|---|
@@ -17,26 +22,32 @@ We will explain one surprising answer all the way down to the arithmetic. Then w
 | [5. Read a transition](#5-read-a-transition) | Follow the December launch file into the dated solver | How anticipated prices affect current behavior and how inherited cohorts constrain the path |
 | [6. Take the controls](#6-take-the-controls) | Repeat the exercise at a new state and diagnose mistakes | How to investigate a result or propose a model change |
 
+</details>
+
 ## 1. Read a household
 
 ### Open the right Python file
 
-In a terminal at the project root, paste this block. The paths point to Tommaso's local copy. The command selects an existing Python 3.13 environment with NumPy. The scripts require Python 3.11 or later. They never call the solver, change a parameter or publish a new result.
+<details>
+<summary>Optional setup to reproduce the exercises in Python on this Mac</summary>
+
+Paste the following block into a terminal. It selects an existing Python 3.13 environment with NumPy. Leave the terminal open for later exercises. The two teaching scripts require Python 3.11 or later. They read saved arrays without solving the model or changing the stored solution.
 
 ```sh
 cd /Users/tommasodesanto/Desktop/Projects/Fertility/Fertility_Spring26
 PY="$PWD/output/model/publication_refactor_20260929/local_env_v1/venv313/bin/python"
-B="output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review"
-M="$B/code/model/experiments/birth_count_choice/model"
-E="$M/engine"
 "$PY" code/model/tools/read_household.py
 ```
 
+The last command prints the two housing probability rows, the renter budgets and a first-birth rate. If you are reading offline, follow the same quantities in the tables below.
+
+</details>
+
 The example uses an occupied state from the [October 5 stationary case](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/output/model/local_solution/cases/20261005T182914056402Z_a150bbb2/input_contract.json) that goes with the default local command. It is a [provisional search point](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/output/model/local_solution/cases/20261005T182914056402Z_a150bbb2/PROVISIONAL_STATUS.json), called Estate A, chain 11. I chose it because we have the inputs, the exact code and the saved household arrays together. Its numerical answers belong to this example. For the December experiments, keep the method and check the [different inputs, accounting and solver](#5-read-a-transition).
 
-**Prove which copy runs.** Open [the outer runner, lines 14–42](../run_model.py#L14). On the default path `subprocess.run` launches a second Python process and returns. Consequently, the import of `production.workflow` below the return belongs to the other preset. Follow [`ESTATE_RUNNER`](../tools/frontend_runtime.py#L15) into [the inner runner, lines 6–28](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/run_model.py#L6). Its `sys.path.insert(0, ...)` puts a particular directory first in Python's search. That is how `from model.workflow import run_stationary` selects the copy under `$M`. A global search for `household.py` cannot tell you that.
+**Prove which copy runs.** Open [the outer runner, lines 14–42](../run_model.py#L14). On the default path `subprocess.run` launches a second Python process and returns. Consequently, the import of `production.workflow` below the return belongs to the other preset. Follow [`ESTATE_RUNNER`](../tools/frontend_runtime.py#L15) into [the inner runner, lines 6–28](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/run_model.py#L6). Its `sys.path.insert(0, ...)` puts a particular directory first in Python's search. That is how `from model.workflow import run_stationary` selects the model inside the October review bundle. A global search for `household.py` cannot tell you that.
 
-For now skip the output machinery. Open [`engine/equilibrium.py`, lines 640–658](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/equilibrium.py#L640). This is the shortest useful statement of the computation **at one trial house price**. You can also print these lines in the terminal with `sed -n '640,658p' "$E/equilibrium.py"`. Read this shortened excerpt alongside them. The ellipses stand for arguments, so skip this block when running the exercises.
+For now skip the output machinery. Open [`engine/equilibrium.py`, lines 640–658](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/equilibrium.py#L640). This is the shortest useful statement of the computation **at one trial house price**. Read this shortened excerpt alongside them. The ellipses stand for arguments, so skip this block when running the exercises.
 
 ```python
 r = P.user_cost_rate * p
@@ -66,7 +77,7 @@ Open [`household.py` where `V` is allocated](../../../output/model/review_bundle
 
 Only $0\leq m\leq n\leq3$ is meaningful here. Python allocates a rectangle for convenience. A stored number in a cell with $m>n$ has no economic interpretation. Even an admissible cell can have zero mass.
 
-**Try the indexing yourself.** Start Python from the same terminal with `"$PY"`. Run the following lines in that session. [`read_array`](../tools/read_household.py#L40) translates a field name into the numbered array in the saved archive using [the metadata](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/output/model/local_solution/cases/20261005T182914056402Z_a150bbb2/metadata.json). You only need one large array at a time.
+**Before looking at the two rows, predict the shape of `tp[s]`.** If you want to reproduce them in the terminal from part 1, start Python with `"$PY"` and run the following lines. [`read_array`](../tools/read_household.py#L40) translates a field name into the numbered array in the saved archive using [the metadata](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/output/model/local_solution/cases/20261005T182914056402Z_a150bbb2/metadata.json). You only need one large array at a time.
 
 ```python
 import sys
@@ -81,12 +92,14 @@ print(tp[s][1:].sum(), tp[newborn][1:].sum())
 del tp
 ```
 
-`s[:-2]` keeps the first five indices. Adding `(1, 1)` appends two new indices. `tp[s]` leaves the eighth axis open. That last axis gives the probability of **each destination** conditional on the family outcome. `[1:]` skips renting. For a renter this sum is the probability of buying. For an owner it would include keeping the same house. Use `exit()` to return to the shell.
+The answer is `(6,)`. One entry for renting and five for owning survive the indexing. `s[:-2]` keeps the first five indices. Adding `(1, 1)` appends two new indices. `tp[s]` leaves the eighth axis open. That last axis gives the probability of **each destination** conditional on the family outcome. `[1:]` skips renting. For a renter this sum is the probability of buying. For an owner it would include keeping the same house. If you ran the exercise, use `exit()` to return to the shell.
 
 | Outcome this period | Rent | Buy 2 rooms | Buy 4 | Buy 6 | Buy 8 or 10 | Buy any size |
 |---|---:|---:|---:|---:|---:|---:|
 | No birth | 57.379% | 6.016% | 27.836% | 8.763% | 0.006% | **42.621%** |
 | First birth | 86.925% | 0% | 0.228% | 12.843% | 0.003% | **13.075%** |
+
+Look back at [the line that divides each weight by their sum](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L434). The last subscript `tn` is the housing choice **today**. The earlier subscript `to` is the tenure brought into the period. Hold `to=0` as you read across each row. The last column of the table adds up five entries in the array.
 
 The probability of buying **six rooms rises**. Most of the decline in ownership comes from the four-room alternative. The two-room alternative disappears. The household can also rent six rooms. This is a comparison of two outcomes for the same starting state at the same prices. It does not measure the causal effect of a birth in observed data, or even the average difference between parents and nonparents in the model.
 
@@ -118,6 +131,27 @@ Insert the newborn row's saving. You get about 6.56 rooms. [`hR_max` binds](../.
 ## 2. Rebuild the decision
 
 The answer to the rooms exercise is **4.411 rooms without a birth and 5.995 with a birth**. Average space increases by about 1.584 rooms while buying becomes less likely. Now we need to explain how the model produced those choices.
+
+<details>
+<summary>Check the arithmetic for expected rooms</summary>
+
+Consider 100 households facing the same choices without a birth. About 57.4 would rent. At 4.62 rooms each, those renters would occupy about 265 rooms. Now add the purchases. Each row below gives one contribution to the average over **all** households, including those that take a different option.
+
+| Choice | Probability | Rooms | Contribution |
+|---|---:|---:|---:|
+| Rent | 0.573790 | 4.62029 | 2.65108 |
+| Buy two | 0.060161 | 2 | 0.12032 |
+| Buy four | 0.278360 | 4 | 1.11344 |
+| Buy six | 0.087628 | 6 | 0.52577 |
+| Buy eight | 0.000062 | 8 | 0.00049 |
+| Buy ten | ≈ 0 | 10 | ≈ 0 |
+| **Total** | **1** | | **4.41110** |
+
+Numbers are rounded after computing each contribution.
+
+With a birth, almost everyone rents six rooms or buys six rooms. Start at six, subtract two rooms for each four-room buyer, and add two for each eight-room buyer. The subtraction is about $0.00457$ and the addition about $0.000067$, giving $5.9955$. A six-room renter counts just as much as a six-room owner in physical housing demand.
+
+</details>
 
 ### Two orders to keep straight
 
@@ -193,6 +227,48 @@ $$
 
 Look for `optimal_surplus` at [lines 564–570](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L564). Here the saved continuation has slope about 0.243 on the interval $[0.302,0.442]$, giving $\beta D\simeq0.189$ and $b'\simeq0.340$. That candidate lies inside the interval. The newborn renter hits the room cap and therefore uses the **other** formula, `optimal_c`. At a borrowing limit or kink, equality of the two smooth derivatives is the wrong test. Compare feasible deviations on each side. The interval search addresses the interpolated problem. It cannot establish that 120 grid points approximate the underlying continuous problem well.
 
+<details>
+<summary>Reproduce the saving choice using two rows of next period’s value function</summary>
+
+Fix the choice to rent and the outcome to no birth. At age 30 the continuation value still depends on earnings. For grid node 48, the probability of earnings state 4 is $0.446443$ and its value is $-0.454589$. This one term contributes $-0.202948$ to the expectation. What about the other eight terms? Each row below describes one possible earnings state next period. Read across a row to see what extra saving buys in that state. Multiply each value by its probability, then add down the column. The current earnings index is still 4.
+
+| Next index | Probability | Value at node 48 | Value at node 49 |
+|---:|---:|---:|---:|
+| 0 | 0.00017547 | −3.906295 | −3.616649 |
+| 1 | 0.00469455 | −2.792620 | −2.630646 |
+| 2 | 0.04780190 | −1.893439 | −1.807076 |
+| 3 | 0.22410639 | −1.155189 | −1.104408 |
+| 4 | 0.44644338 | −0.454589 | −0.424123 |
+| 5 | 0.22410639 | 0.150296 | 0.166484 |
+| 6 | 0.04780190 | 0.612823 | 0.620547 |
+| 7 | 0.00469455 | 0.956562 | 0.960330 |
+| 8 | 0.00017547 | 1.216660 | 1.218529 |
+
+Notice how much more the extra wealth is worth at the lowest earnings state than at the highest. The household must choose saving before it learns the next earnings state. This is why the probability weights matter. With no children to age and survival equal to one, the two expectations are
+
+| Node | Wealth | Expected value at 30 |
+|---|---:|---:|
+| 48 | 0.302326 | −0.498458 |
+| 49 | 0.441860 | −0.464522 |
+
+The slope is the change in value divided by the change in wealth. It is positive even though both values are negative. Multiply by $\beta=0.777251$ to get $0.189034$. Here $K=1.048977$, $\sigma=2$ and resources are $2.695391$. Substitution gives
+
+$$
+b'=2.695391-\sqrt{1.048977/0.189034}\simeq0.33973.
+$$
+
+Does the interior point actually beat both endpoints? Cover the last column and add the two components yourself.
+
+| Saving | Flow utility | Discounted continuation | Sum |
+|---:|---:|---:|---:|
+| 0.302326 | −0.438340 | −0.387427 | −0.825767 |
+| **0.339731** | **−0.445301** | **−0.380356** | **−0.825657** |
+| 0.441860 | −0.465482 | −0.361050 | −0.826532 |
+
+Increasing saving from the lower node costs about 0.00696 in current utility and gains 0.00707 in discounted continuation. Those almost cancel. Rounding every saving choice to a grid point could therefore change the amount saved materially while barely moving the value. The code must also compare other intervals to establish a global optimum for the interpolated problem.
+
+</details>
+
 ### How can this household buy with zero wealth?
 
 Stay with the same renter and price. Let $\phi$ denote the financed share. [Lines 171–190](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L171) build a nominal down payment $(1-\phi)qH$ and a borrowing limit $-\phi qH$. For a four-room home, $qH\simeq3.020$ and $\phi=0.8$. The nominal down payment is 0.604. It would be reasonable to predict that the household cannot buy.
@@ -217,7 +293,7 @@ The division by $R$ ensures the full purchase price enters once. Here $\delta$ i
 
 The transaction falls between `b_grid[25]` and `b_grid[26]`, about $-2.907$ and $-2.767$. The weight on the upper point is about 0.835. The code takes a weighted average of **optimized values at the two nodes**. Averaging consumption first and then applying nonlinear utility generally gives a different answer. You will see this same pair of weights moving people in part 3.
 
-**Try an existing owner.** A seller receives $(1-\psi)qH_{\rm old}$ in the teaching case. A switch to another home uses $a=b+[(1-\psi)qH_{\rm old}-qH_{\rm new}]/R$. Keeping the house triggers no sale or repurchase. Read [the second call to `_savings_stage`](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L883) and [the stayer rule](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L908). Before any tighter death or grid limit, a keeper's floor is $\min(b,-\phi qH)$. If $b=-3$ and current collateral covers only 2, the keeper can keep debt of 3, but cannot increase it. A fresh buyer would face the limit of 2. This is why the program stores separate savings for keepers.
+**Try an existing owner.** A seller receives $(1-\psi)qH_{\mathrm{old}}$ in the teaching case. A switch to another home uses $a=b+[(1-\psi)qH_{\mathrm{old}}-qH_{\mathrm{new}}]/R$. Keeping the house triggers no sale or repurchase. Read [the second call to `_savings_stage`](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L883) and [the stayer rule](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L908). Before any tighter death or grid limit, a keeper's floor is $\min(b,-\phi qH)$. If $b=-3$ and current collateral covers only 2, the keeper can keep debt of 3, but cannot increase it. A fresh buyer would face the limit of 2. This is why the program stores separate savings for keepers.
 
 ### Explain the large drop in buying
 
@@ -250,7 +326,7 @@ $$
 
 In [`tenure_logit_kernel`, 418–435](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L418), `best_tn` is the best option before tastes, `denom` is the sum above, and `VH` is the inclusive value. Subtracting the maximum keeps the largest exponential at one without changing relative odds. The [location step](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L599) contributes zero here because there is one market and its net shift is zero.
 
-**Check the comparison without the rest of the solver.** Divide the probability of buying four rooms by that of renting. The denominator of the logit cancels. With the unrounded $\kappa_H$ from the saved file,
+**Check the comparison without the rest of the solver.** Divide the probability of buying four rooms by that of renting. The denominator of the logit cancels. Using the saved scale $\kappa_H\simeq0.017504$, the comparison becomes
 
 $$
 W_4-W_R=\kappa_H\log(p_4/p_R).
@@ -265,19 +341,19 @@ Open [`birth_count_menu`, lines 46–84](../../../output/model/review_bundle_est
 Let $I_0$ and $I_1$ be the two housing inclusive values you just computed. Let $F$ denote the first-birth utility cost, $\pi$ the chance of success if trying and $\kappa_F$ the fertility taste scale for a childless household. [`get_fecundity_by_age`](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/parameters.py#L21) gives $\pi\simeq0.942$ at 26. The decision is between
 
 $$
-U_{\rm wait}=I_0,\qquad
-U_{\rm try}=(1-\pi)I_0+\pi(I_1-F).
+U_{\mathrm{wait}}=I_0,\qquad
+U_{\mathrm{try}}=(1-\pi)I_0+\pi(I_1-F).
 $$
 
 Find `if n == 0 and x > 0`. The cost is paid on success. An unsuccessful attempt leads to the no-birth housing problem. Waiting leaves open the possibility of trying at a later age, already priced into $I_0$.
 
-The housing inclusive values are about $-0.816$ and $-0.456$. The difference of 0.360 falls just short of the cost of 0.375. After weighting by success, trying has a utility disadvantage of about 0.014. The next three calculations answer three different questions.
+The housing inclusive values are about $-0.816$ and $-0.456$. The difference of 0.360 falls just short of the cost of 0.375. After weighting by success, trying has a utility disadvantage of about 0.014. The next three calculations use $\kappa_F\simeq0.142565$. They answer three different questions.
 
 | Question | Calculation | Answer |
 |---|---|---:|
-| Will they try? | $p_A=1/(1+\exp[-(U_{\rm try}-U_{\rm wait})/\kappa_F])$ | 47.543% |
+| Will they try? | $p_A=1/(1+\exp[-(U_{\mathrm{try}}-U_{\mathrm{wait}})/\kappa_F])$ | 47.543% |
 | Will a child arrive? | $p_B=\pi p_A$ | 44.765% |
-| What is the probability of buying, assessed before the birth draw? | $(1-p_B)p_{\rm buy,0}+p_B p_{\rm buy,1}$ | 29.395% |
+| What is the probability of buying, assessed before the birth draw? | $(1-p_B)p_{\mathrm{buy},0}+p_B p_{\mathrm{buy},1}$ | 29.395% |
 
 The line `realized = action @ kernels` multiplies a row of action probabilities by the matrix of outcome probabilities conditional on each action. Its first column collects both waiting and failed attempts. The return value `kappa * ls` is the value before fertility tastes. It gives $V(s)\simeq-0.724$, which a younger household will use as part of its continuation.
 
@@ -323,8 +399,8 @@ Follow just the new parents who keep renting. Use [lines 1101–1194](../../../o
 
 1. Survival is one at this age. The chance of staying a renter after the birth is about 0.869. About 0.001816 of population mass takes this route. The code normalizes the stored tenure probability row before moving mass.
 2. For a buyer, the [transaction map](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L1321) would first send mass to the wealth grid around $a$. Our renter has no transaction. Because old and new tenure agree, this path goes through `gpt_stay`. The renter saving rule is unchanged by the special owner credit treatment.
-3. Saved financial wealth is about 0.317. It lies between grid points 48 and 49, with values 0.302 and 0.442. The fraction sent to the upper point is $(b'-b_{48})/(b_{49}-b_{48})\simeq0.107$. The lower point gets 0.893.
-4. Conditional on today's earnings state 4, the probability of state 4 again is about 0.446. The chance that the child is still home is about 0.778. The mass flowing along **this one route** into `(48, 0, 0, 3, 4, 1, 1)` is about $0.001816\times0.893\times0.446\times0.778=0.000563$. Other sources contribute too.
+3. Saved financial wealth is about 0.317. It lies between grid points 48 and 49, with values 0.302 and 0.442. The fraction sent to the upper point is $(b'-b_{48})/(b_{49}-b_{48})\simeq0.107$. The lower point gets 0.893. Of the renters on this route, $0.001816\times0.893\simeq0.001622$ of population mass goes to node 48.
+4. Conditional on today's earnings state 4, the probability of state 4 again is about 0.446. The chance that the child is still home is about 0.778. The joint probability is about $0.446\times0.778\simeq0.347$. Multiply the mass at node 48 by this probability. About $0.001622\times0.347\simeq0.000563$ flows along **this one route** into `(48, 0, 0, 3, 4, 1, 1)`. Other sources contribute too.
 
 This is the same interpolation operation viewed from opposite directions. Backward, a household at $x$ between nodes $L,U$ reads $(1-w)V_L+wV_U$. Forward, mass $\mu$ at $x$ contributes $(1-w)\mu$ and $w\mu$ to the two nodes. Multiply the first expression by $\mu$ and distribute. The result equals the value weighted by the two destination masses. This checks one interpolation step. Check the transaction and saving steps separately. To compare the full backward and forward passes, also verify survival, timing, how out-of-grid points are handled and which probabilities each pass uses.
 
@@ -332,7 +408,7 @@ This is the same interpolation operation viewed from opposite directions. Backwa
 
 ### Calculate a moment yourself
 
-To get the first-birth probability for **all** childless households at age 26, sum first births over wealth, inherited tenure, income and the single market. Divide by the mass at risk at that age. Here is the core of [the exercise](../tools/read_household.py#L78), with the dimensions left visible. Start a fresh `"$PY"` session from the project root.
+To get the first-birth probability for **all** childless households at age 26, sum first births over wealth, inherited tenure, income and the single market. Divide by the mass at risk at that age. Here is the core of [the exercise](../tools/read_household.py#L78), with the dimensions left visible. Read the subscripts first. To reproduce the calculation, start a fresh `"$PY"` session from the project root.
 
 ```python
 import sys
@@ -363,7 +439,7 @@ If you can describe the household problem, you can now read the outer loops. Eac
 | [`run_phase_b`](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/native_phase_b.py#L275) | Price, holding preferences and other primitives fixed | A stationary allocation that passes the specified checks, or failure |
 | [`make_evaluator`](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/estate_contract.py#L103) for a calibration search | A proposed parameter vector supplied by the search | Model moments and a vector of discrepancies after solving for equilibrium |
 
-The everyday runner stops after a stationary solve and reporting. It does not search for new preference parameters. To see how an input travels, follow `beta_annual` through [the data file](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/parameters/best_params.py), [`load_inputs`](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/inputs.py#L119) and [`bind_parameters`](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/inputs.py#L62). A four-year model needs $\beta=\beta_{\rm annual}^4$. Follow `h_P` through the same function. It becomes `hbar_first_child_jump`. A search for the literal name `h_P` inside the utility kernel would miss the very object you wanted.
+The everyday runner stops after a stationary solve and reporting. It does not search for new preference parameters. To see how an input travels, follow `beta_annual` through [the data file](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/parameters/best_params.py), [`load_inputs`](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/inputs.py#L119) and [`bind_parameters`](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/inputs.py#L62). A four-year model needs $\beta=\beta_{\mathrm{annual}}^4$. Follow `h_P` through the same function. It becomes `hbar_first_child_jump`. A search for the literal name `h_P` inside the utility kernel would miss the very object you wanted.
 
 ### Which equation pins down the stationary price?
 
@@ -406,7 +482,7 @@ r_\ell(\theta)=\sqrt{w_\ell}\,[m_\ell(\theta)-\widehat m_\ell],
 \qquad L(\theta)=r(\theta)^\top r(\theta).
 $$
 
-To check arithmetic without a solve, open `"$PY"` in the project root and run this. It checks all rows together so that a missing moment or an incorrect role is visible.
+The following check reads the stored rows. It verifies the number of rows and the arithmetic of every scored contribution. It would miss a mislabeled pair of roles if the counts and arithmetic still agreed. To run it, open `"$PY"` in the project root.
 
 ```python
 import csv, math, sys
@@ -426,6 +502,8 @@ for row in scored:
 print("Checked", len(scored), "scored moments")
 ```
 
+For this case the program prints `Checked 10 scored moments`. You can do the same calculation on paper by choosing a scored row of the fit table, covering the gap and loss columns, and reconstructing them from the other three numbers.
+
 **What makes this an identification problem?** A larger first-birth cost and a larger required home can both lower first births. The first cost enters once conditional on success. The room requirement enters housing demand whenever a child is at home. Rooms, ownership and birth timing can help distinguish them. That is a hypothesis about variation. Ten scored rows for ten parameters do not prove that the moments move in ten independent directions.
 
 For a concrete search implementation, open the separate [December calibration driver](../../../output/model/calibration/2026-12-02_earnings_profile/spec_ea_20261202/lm_ea.py#L190). Read it only. At [lines 91–110](../../../output/model/calibration/2026-12-02_earnings_profile/spec_ea_20261202/lm_ea.py#L91) it constructs its own residual vector, including any exclusions or additions. Lines 190–224 change one free parameter at a time, solve again, and stack differences into columns of $J=\partial r/\partial\theta$. The update solves
@@ -435,6 +513,15 @@ $$
 $$
 
 where $D$ scales the damping term using the diagonal of $J^\top J$ with a small floor. The damping tempers unstable steps. It supplies no new identifying variation. Compare the columns for `first_birth_fixed_cost` and `h_P` after scaling for meaningful parameter changes. If they are nearly proportional, check whether a combination can move far with little loss increase. First check which perturbation solves succeeded. This driver can insert a zero column after a failed solve. Treat that column as missing evidence. The economic sensitivity could be large.
+
+<details>
+<summary>Why could two well-measured moments fail to identify two parameters?</summary>
+
+Suppose, purely for illustration, that after rescaling the parameters, a small increase in the first-birth cost changes the two residuals by $(-2,1)$ and a comparable increase in the room requirement changes them by $(-4,2)$. The second column is twice the first. Raise the first parameter by two steps and lower the second by one. To first order, neither residual moves.
+
+A damped numerical step can still exist in this example. Damping cannot tell you which point along that direction the data favor. An additional moment helps if it changes along that direction. For instance, ask whether the two perturbations imply different rental demand among households already raising a child. You would need to calculate those responses to establish that they distinguish the parameters.
+
+</details>
 
 ## 5. Read a transition
 
@@ -481,25 +568,56 @@ Open [`evaluate_path_at_prices`](/Users/tommasodesanto/fertility_runs/pension_fr
 
 The [numerical update, 131–176](/Users/tommasodesanto/fertility_runs/pension_frozen_20261024/farm_newacct/code/model/tools/e5f_ssj_scaled_step_root.py#L131) solves $J\Delta x=-f$ for a change in log paths. Here $J$ approximates derivatives of **equilibrium residuals with respect to paths**, a different matrix from part 4's calibration Jacobian. Damping and a common step limit control the move. The rank-one update on line 164 uses the change actually taken after projection. A final replay checks the candidate. A change at one date can move demand at others, so there is no reason for this matrix to stay diagonal.
 
+<details>
+<summary>Read the matrix update on line 164 one operation at a time</summary>
+
+Call the actual change in log inputs $s$ and the observed change in the scaled residual vector $y$. With the old matrix, the predicted change was $Js$. The difference $y-Js$ measures the prediction error. The command `np.outer` multiplies each entry of that error by each entry of the step. This is Broyden's update,
+
+$$
+J_{\mathrm{new}}=J+\frac{(y-Js)s^\top}{s^\top s}.
+$$
+
+Multiply both sides by $s$. The extra term becomes $y-Js$, so the new matrix exactly reproduces the change just observed. It tells us much less about directions the solver has never tried.
+
+Imagine an illustrative step changing only the log price in 2015 by $0.02$. Suppose the scaled housing residual in 2011 rises by $0.004$. The updated entry in the 2011 housing row and 2015 price column must be $0.004/0.02=0.2$. This is an off-diagonal response. It can arise because households in 2011 anticipate 2015 prices.
+
+Now suppose the program requested a step of $0.04$ and a bound reduced it to $0.02$. Dividing by the request would give $0.1$, half the observed response per unit change. Find `actual_step` on line 149. Also trace the `continue` on line 162. A rejected trial skips this update.
+
+</details>
+
 **What would make you distrust an apparently successful run?** Read the surrounding driver as well as the solver. This historical launcher enables a [fallback for inherited infeasibility](/Users/tommasodesanto/fertility_runs/noxi150_pol_20261210/scripts/driver_ea.py#L306). The driver can remove up to $10^{-3}$ of mass and rescale the rest. It can [log a failed dated accounting check](/Users/tommasodesanto/fertility_runs/noxi150_pol_20261210/scripts/driver_ea.py#L142) and [accept a best terminal point within a looser tolerance](/Users/tommasodesanto/fertility_runs/noxi150_pol_20261210/scripts/driver_ea.py#L501). Enabling a fallback and using it are different claims. Look in the specific run log for `inherited_mass_removed`, `dated_gate_failed_logged` and `endpoint_accepted_best` before describing its numerical status. A small price residual does not settle whether the inherited distribution was preserved.
 
 ## 6. Take the controls
 
 ### Do these before looking at the answers
 
-Use the shell from part 1. Each command reads a different row of the **same saved solution**.
+Here are three occupied cells in the **same saved solution**. Each is a childless renter with earnings index 4. For the first two questions, form each household's birth probability from the first two probability columns. Then divide the number of first births in its age group by the childless mass in that age group.
+
+| Age and wealth | Try | Success if trying | Chance of buying¹ | First births at this age | Childless mass at this age |
+|---|---:|---:|---:|---:|---:|
+| 26, zero | 0.475426 | 0.941576 | 0.293949 | 0.00917117 | 0.0326990 |
+| 30, zero | 0.510468 | 0.900144 | 0.287975 | 0.00597075 | 0.0235279 |
+| 26, 0.162791 | 0.507994 | 0.941576 | 0.337084 | 0.00917117 | 0.0326990 |
+
+¹ This is the probability assessed in advance. Households actually choose housing after the birth outcome.
+
+<details>
+<summary>Reproduce the second and third rows in the terminal from part 1</summary>
 
 ```sh
 "$PY" code/model/tools/read_household.py --age-index 3
 "$PY" code/model/tools/read_household.py --wealth-index 47
 ```
 
+</details>
+
 1. At age 30, fecundity is lower. Does this particular household have a lower chance of a first birth? Does the answer agree with the change in the age-wide first-birth rate?
 2. At age 26, increase only the wealth index from 46 to 47. Which lines in the output must be identical? Which could change? Is this the effect of a wealth transfer in equilibrium?
 3. Someone proposes making credit more generous by raising $\phi$. Without solving, locate two direct effects on a renter considering purchase. Explain why their combined effect still does not establish the sign of aggregate fertility.
 4. A graph shows a rise in ownership after births, yet our worked example shows a decline. What would you inspect before calling this a bug?
 
-### Answers and diagnostic steps
+<details>
+<summary>Check your answers and diagnose the comparisons</summary>
 
 **1.** At 30 the probability of trying rises to 51.047%. The success probability falls to 90.014%. Their product rises to 45.949%, while the age-wide probability falls to 25.377%. The fixed-state comparison holds wealth, inherited tenure and the earnings index fixed. The weights and behavior of the full childless population also change with age. These two snapshots do not follow the same person over time.
 
@@ -509,9 +627,24 @@ Use the shell from part 1. Each command reads a different row of the **same save
 
 **4.** First match the clock. Our example is a same-period decision at a single starting state. Then match the sample, the weighting and the outcome. Is the graph a transition into ownership among renters, the share of all households owning, or rooms occupied? Trace the figure back to its source array. Compare probabilities at common states using fixed weights, then allow the weights to change. Check for differences in the engine, prices and target definition before interpreting a remaining discrepancy.
 
+</details>
+
 ### Stop Python in the middle of a purchase
 
-Use the Python debugger to pause the short reconstruction at [the interpolation line](../tools/rebuild_household.py#L178). You can inspect a local variable while it exists, without adding print statements to the model. In the same terminal run
+Use the Python debugger to pause the short reconstruction at [the interpolation line](../tools/rebuild_household.py#L178). You can inspect a local variable while it exists, without adding print statements to the model. If you are reading without Python, use these two stops at the very same line.
+
+| Variables just before line 178 | First stop | Second stop |
+|---|---:|---:|
+| `(n, m, tenure)` | `(0, 0, 2)` | `(1, 1, 2)` |
+| `lo, hi` | 25, 26 | 25, 26 |
+| `weight` | 0.835415 | 0.835415 |
+| `left[0]` | −0.863419 | −0.604219 |
+| `right[0]` | −0.833373 | −0.554436 |
+
+<details>
+<summary>Run the debugger on the local Python file</summary>
+
+In the terminal from part 1 run
 
 ```sh
 "$PY" -m pdb code/model/tools/rebuild_household.py
@@ -540,9 +673,18 @@ p value
 quit
 ```
 
+</details>
+
+The assignment is `value = (1 - weight) * left[0] + weight * right[0]`. Predict both results before reading further.
+
+<details>
+<summary>Compare the two purchase values and find the same operation in the solver</summary>
+
 `next` executes the line. You should get $-0.83832$ the first time and $-0.56263$ the second. Why do the weights stay fixed? Buying the same four-room house at the same price leaves identical post-purchase wealth. The child changes the utility and continuation at each node.
 
 Now find `bab`, `Vd[:, tn, id_, nn, cs]` and `v_tn` in [the actual purchase branch](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L393). They correspond to the transaction wealth, the vector of optimized node values and the interpolated result you just inspected. Look for the branch without a grant. In this kernel `b` is a grid **index** and `bg_b` is wealth. Confusing the two would put 46 in the budget instead of zero.
+
+</details>
 
 ### A short oral exam
 

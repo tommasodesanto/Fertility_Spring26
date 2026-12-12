@@ -2,13 +2,31 @@
 
 ## Start with one household
 
-[Reading the housing and fertility model](READ_THE_MODEL.md) follows a
-26-year-old renter from a budget constraint to the Bellman equation, the
-population distribution, equilibrium, calibration and a dated transition.
-Start with part 1. The [state reader](../tools/read_household.py) and
+Open [Reading the housing and fertility model](READ_THE_MODEL.html) in a browser.
+The single HTML file includes the six lessons, equations, worked examples and
+linked Python sources. Start with part 1 and follow a 26-year-old renter from
+the budget constraint through the Bellman equation, the population distribution,
+equilibrium, calibration and a dated transition. Select a source link to inspect
+the relevant line alongside the explanation. The file can be moved and read offline.
+
+The optional [state reader](../tools/read_household.py) and
 [Bellman exercise](../tools/rebuild_household.py) use the October 5 Estate A
 archive on Tommaso's Mac. The December transition has a separate source trail
-in part 5. The worked numbers can also be followed on paper.
+in part 5. These are teaching examples. See the source notes in the final
+section before transferring an equation or result to a different run.
+
+### Rebuilding the HTML
+
+Edit [the Markdown source](READ_THE_MODEL.md). The [builder](../tools/build_reading_guide.py)
+combines it with the [template](../tools/reading_guide.html), [reader controls](../tools/reading_guide.js)
+and the linked files as they exist at build time. A rebuild requires Pandoc,
+Python and the local model and run files, including the December files outside
+this checkout. Check those sources for changes before updating the embedded copy.
+From the repository root run
+
+```sh
+python3 code/model/tools/build_reading_guide.py
+```
 
 ## Earlier two-location model
 
