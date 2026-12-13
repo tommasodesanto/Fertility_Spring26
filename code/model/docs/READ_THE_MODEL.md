@@ -108,92 +108,603 @@ At ages with death risk, [lines 820–862](../../../output/model/review_bundle_e
 
 ## 2. Choosing rooms and saving
 
-**For now, suppose the household keeps renting and has no child this period. How much should it save?** It earns 2.695 in model units. If it spends all of that, it can live better today. If it saves some, it can afford more consumption or a down payment at 30. It may also want a buffer against low earnings. To compare these uses of a dollar, we need a common unit. We use expected lifetime utility.
+**Suppose our 26-year-old has no child this period and keeps renting. Would it make sense to save 0.400 out of the 2.695 available?** The household could rent a bigger home if it saved less. But arriving at age 30 with more wealth would be particularly valuable if earnings turned out to be low.
 
-Let $c$ denote other consumption, $h$ rented rooms, $b'$ financial wealth carried to age 30, and $R$ the gross return on starting wealth $b$. Write $C_j(b')$ for expected future utility at a given saving choice, holding the family and housing position fixed. The renter's problem at age $j$ is
+Let's take that proposal seriously. We will work out the best life the renter can afford today with 0.400 set aside, then put a value on arriving at 30 with that wealth. Only then will we ask how to improve on the proposal. I chose 0.400 because it falls between two wealth levels in the computer's table. The program will find its own candidates.
 
-$$
-\max_{c,h,b'}\left\{u_m(c,h)+\beta C_j(b')\right\}
-\quad\text{subject to}\quad c+rh+b'=Rb+y.
-$$
+### 2.1 What exactly are we maximizing?
 
-Here $u_m$ measures current utility and $\beta$ discounts the continuation by one four-year period. The renter also faces a borrowing limit and can rent at most six rooms. The subscript $m$ counts children living at home. We start with $m=0$, then solve the same problem with $m=1$.
+Write $b$ for the wealth the household brings into this period. Write $b'$ for the amount it carries into the next one. We know $b=0$. We have to choose $b'$. The household also chooses consumption of other goods $c$ and rented rooms $h$. One room costs $r=0.136130$ for the four-year period.
 
-The solver has an important shortcut. Once we choose $b'$, we know exactly how to divide the remaining resources between consumption and housing. **Only saving requires a numerical search.** We will build the two terms of the objective and then find their maximizing sum.
-
-### What is a dollar at age 30 worth?
-
-At 26 the household survives to the next period with probability one in this example. But it does not know its next earnings state $z'$. If it saves $b'$ and continues renting, its expected value at 30 is
+Today's earnings are $y$. Each unit of starting wealth is worth $R$ after interest. Since the renter starts with zero wealth, earnings are the only money available today. Call the value of the best plan **conditional on renting and no birth** $W_R$. The piece of the Bellman equation we need is
 
 $$
-C_j(b')=\sum_{z'}\Pi_z(z,z')\,V_{j+1}(b',\mathrm{rent},z',0,0).
+W_R=\max_{c,h,b'}\left\{u_0(c,h)+\beta C_j(b')\right\}.
 $$
 
-The row of the transition matrix $\Pi_z$ indexed by current earnings $z$ gives the chances of each future earnings state. The computer already solved age 30. This is how it forms the expectation.
-
-[Python: solve_bellman_full_markov_income](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L846-L853)
-
-Set `j=2` and `zz=4`. Since prices are stationary, `continuation_V` is absent and `next_values` points to `V` itself. The loop visits nine possible values of `znext`. Fixing `j + 1` and `znext` removes age and earnings from the calculation. Each colon retains an entire axis. The program averages over **earnings only**. It computes a separate expectation for each wealth level, housing position and family type, all in one array operation.
-
-Take just one entry. If the household carries 0.3023 into next period, earnings state 4 gives it a value of $-0.45459$. That event has probability 0.44644. Its contribution to the expectation is $-0.20295$. The other eight events bring the total to $-0.49846$. The `+=` on line 851 is the summation sign in the equation.
-
-### What changes when a child lives at home?
-
-After a first birth the household can enter age 30 with one child ever born and either zero or one at home. It still has to take the earnings expectation. In addition, it averages over the number of children who remain at home.
-
-Let $A_{m'}$ be the earnings average we just calculated, now for a parent who will have $m'$ children at home. For a parent with one child at home today, the transition probabilities in this example imply
+The renter can spend or save every unit of available money. This household cannot borrow and can rent at most six rooms.
 
 $$
-C_j(b')=\tfrac{2}{9}A_0+\tfrac{7}{9}A_1.
+c+rh+b'=Rb+y,\qquad b'\geq 0,\qquad 0<h\leq 6,\qquad c>0.
 $$
 
-[Python: solve_bellman_full_markov_income](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L862-L862)
+Read the objective from the renter's point of view. I get $u_0(c,h)$ from what I consume and rent now. The zero means no children at home. I also get to make choices from age 30 onward. Their expected lifetime value, given the wealth I bring, is $C_j(b')$. I multiply it by the four-year discount factor $\beta=0.777251$ to express it in today's utility units.
 
-[Python: apply_child_aging](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L1473-L1475)
+**Why does the future term depend on saving alone here?** The lease ends. Whether I rent four rooms or five today, I enter the next period as a renter with no house to sell. If the two plans leave me the same $b'$, I face the same opportunities at 30. I can even buy then. This is what lets us solve the problem in two steps.
 
-The first block hands the earnings average `Vnr` to the function that computes this second expectation. Inside that function, `nn` fixes children ever born. `Vnn` puts future values for different counts at home side by side. Each row of `Pi` gives the probabilities of tomorrow's counts for a given count today.
+1. Fix $b'$ for a moment. Find the best combination of $c$ and $h$ with the money left over.
+2. Compare those best plans across different amounts of $b'$.
 
-The transpose turns that probability row into a column. The matrix multiplication `Vnn @ Pi.T` therefore computes exactly the weighted sum above. It repeats it for every possible starting count and wealth level.
+The maximum $W_R$ tells us how attractive renting is. The value of $b'$ that attains it tells us what to save **if we rent**. The code keeps both numbers because the next stage compares renting with buying, and the population calculation later needs the actual saving choice.
 
-**What economic assumption did we just uncover?** This version tracks how many children are at home. It does not track their individual ages. Even a newborn has a $2/9$ probability of leaving by the next four-year date under this approximation. That matters when interpreting how long the model predicts housing demand will stay high after a birth.
+We will first work through the economics of one proposal. In [section 2.8](#28-how-did-the-computer-find-that-interval) we will follow the actual loop from start to finish. The line numbers above each excerpt open the full Python file.
 
-### Once saving is fixed, how many rooms does a renter choose?
+### 2.2 What can we afford if we save 0.400?
 
-At this point the program has an expected continuation value at each possible saving node. It sends that schedule to the consumption and saving problem.
-
-[Python: solve_bellman_full_markov_income](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L879-L882)
-
-Inside `_savings_stage` the first task is to calculate spendable resources. Income $y$ at this age equals the earnings profile times the current shock. The two factors are 3.46647 and 0.77756. There is no transfer in this example.
-
-[Python: income_at_state](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/shared.py#L115-L117)
+Start in `engine/household.py`. For now we only need the current budget. The code calls total available resources `Rv`. We will write $M=Rb+y$.
 
 [Python: _savings_stage](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L295-L298)
 
-In the second block `b` is a vector of wealth levels. The one line `Rv = Rg * b + yj` constructs $Rb+y$ for the entire grid. Our renter sits at index 46, so that entry is $1.0824\times0+2.6954=2.6954$.
+**295.** Pick a location. There is one in this example, so `i=0`.
 
-Housing gives utility through rooms above a required amount $\bar h_m$. A childless renter has $\bar h_0=0$. A first child raises the requirement to 2.588. At the same rent and income, a parent must now devote part of the budget to those first 2.588 rooms before getting additional housing services.
+**296.** Calculate this household's income. The call goes to `engine/shared.py`.
 
-For a given $b'$, call the resources left after saving and paying for the required rooms $S=Rb+y-b'-r\bar h_m$. With consumption share $\alpha=0.733$, the renter chooses $c$ and extra rooms $h-\bar h_m$ to maximize $c^\alpha(h-\bar h_m)^{1-\alpha}$. The optimal interior allocation spends share $\alpha$ on other consumption and share $1-\alpha$ on extra rooms,
+[Python: income_at_state](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/shared.py#L115-L117)
+
+**115.** Read the earnings profile at this location and age, 3.46647. The local name `y` here is the profile before applying the shock.
+
+**116–117.** Check whether the age index precedes retirement. It does, so multiply the profile by today's known earnings shock, 0.77756. [The return statement](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/shared.py#L125) adds a transfer that is zero here. We get income $y=2.695391$. I use unrounded inputs for the calculations throughout.
+
+**Back at 297.** Read the rent per room into `ri`. This is the $r$ we calculated from the house price in section 1.
+
+**298.** Multiply starting wealth by the gross return and add income. The code does this for every starting wealth in one operation. We want row 46, where wealth is zero.
 
 $$
-c=\alpha S,\qquad h=\bar h_m+\frac{(1-\alpha)S}{r}.
+M=1.082432\times 0+2.695391=2.695391.
 $$
 
-[Python: full_renter_block_kernel](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L761-L768)
+Set aside our proposed $b'=0.400$. Call the amount left for consumption and rent $S$. Our problem for today is now simply how to divide
 
-Read the first and last three lines together. `Rvb` is spendable resources at one wealth level. `dc` includes the rent on the required rooms. The other minimum expenditure `cbc` is zero here. The division by rent becomes a multiplication by `inv_ri`. Thus `ht_unc` measures **extra** rooms. Line 767 adds back the requirement before comparing with six.
+$$
+S=M-b'=2.295391=c+rh.
+$$
 
-Try the two saving choices the solver will select.
+Every extra room costs 0.136130 in forgone consumption. How many rooms should we take?
 
-- **Without a birth**, set `bp_best` to 0.340. The renter has about 2.356 left. Spending 26.7% of this on housing buys 4.620 rooms. The remaining 1.727 goes to other consumption.
-- **With a first birth**, set `bp_best` to 0.317. After paying for the required rooms, 2.026 remains. The formula gives $2.588+3.973=6.561$ rooms. The cap binds, so line 768 buys exactly six rooms and assigns the rest to consumption.
+### 2.3 Why can we solve for rooms with a formula?
 
-| Conditional on renting | $c$ | Rented rooms $h$ | $b'$ | Spending plus saving |
-|---|---:|---:|---:|---:|
-| No birth | 1.727 | 4.620 | 0.340 | 2.695 |
-| First birth | 1.561 | 6.000 | 0.317 | 2.695 |
+For a childless renter, the bundle that gives utility is $c^\alpha h^{1-\alpha}$, where $\alpha=0.733$. The utility function applies curvature $\sigma=2$ to that bundle,
 
-The extra rent comes from both consumption and saving. Multiply the extra 1.380 rooms by the unit rent. You get about 0.188, close to the decline in consumption plus the decline in saving. The script uses unrounded inputs. It also checks each budget.
+$$
+u_0(c,h)=\frac{(c^\alpha h^{1-\alpha})^{1-\sigma}}{1-\sigma}.
+$$
+
+A bigger bundle always gives higher utility. We can therefore find its best composition by maximizing the log of the bundle. The log turns the product into a sum. Substitute $c=S-rh$ from the budget. With saving fixed, the only remaining choice is $h$.
+
+$$
+\max_{0<h\leq 6,\ rh<S}
+\left\{\alpha\log(S-rh)+(1-\alpha)\log h\right\}.
+$$
+
+Imagine renting a little more space. The last term rises at rate $(1-\alpha)/h$. The first falls at rate $\alpha r/(S-rh)$ because we have to pay rent. If the room limit is slack, the best choice equates the two rates.
+
+$$
+\frac{1-\alpha}{h}=\frac{\alpha r}{S-rh}.
+$$
+
+Multiply both sides by $h(S-rh)$. The rent terms on the two sides add up to exactly $rh$.
+
+$$
+(1-\alpha)(S-rh)=\alpha rh
+\quad\Longrightarrow\quad rh=(1-\alpha)S.
+$$
+
+So the renter spends 26.7% of the remaining budget on rent. Divide by the price to get rooms. What is left goes to consumption.
+
+| With 0.400 saved | Calculation | Amount |
+|---|---|---:|
+| Rent paid | $0.267\times 2.295391$ | 0.612869 |
+| Rooms rented | $0.612869/0.136130$ | 4.502 |
+| Other consumption | $0.733\times 2.295391$ | 1.683 |
+
+**Could the six-room limit invalidate this shortcut?** The most this renter could spend today is $M$, by saving zero. Even then the formula gives only 5.287 rooms. Any positive saving reduces that number. We can use the interior formula throughout this renter's feasible range.
+
+Here is the computational payoff. We can replace both $c$ and $h$ in the bundle using what we just solved.
+
+$$
+(\alpha S)^\alpha
+\left(\frac{(1-\alpha)S}{r}\right)^{1-\alpha}
+=\alpha^\alpha\left(\frac{1-\alpha}{r}\right)^{1-\alpha}S.
+$$
+
+The powers of $S$ add to one. Everything multiplying $S$ stays fixed as we vary saving. Raise that multiplier to $1-\sigma$ once and call the result $K$. Look at the last line of the next block.
+
+[Python: _savings_stage](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L275-L279)
+
+**275–279.** The first two lines read the discount factor and gross return. The next two give the curvature and consumption share. Line 279 abbreviates “one minus sigma” as `oms`. Here `oms = -1`. We will see it twice, first in utility and then in the saving rule.
+
+[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L510-L513)
+
+**510.** `dc` is the cost of required consumption and rooms. Both requirements are zero for this household, so the whole $S$ is available to divide.
+
+**511–512.** `cap` measures the spending at which the desired rooms reach six. It equals $6r/(1-\alpha)=3.059$, more than our resources. `hcap` is the number of usable rooms at that limit. The two variables have different units.
+
+**513.** `Kr` is our constant $K$. In Python `**` raises a number to a power. Read the parentheses first, then apply `**oms` to the entire product.
+
+$$
+K=\left[\alpha^\alpha\left(\frac{1-\alpha}{r}\right)^{1-\alpha}\right]^{1-\sigma}
+\simeq(0.953309)^{-1}\simeq 1.048977.
+$$
+
+We have just evaluated the first half of the Bellman equation for **any** feasible $b'$. Write $U(S)$ for the best current utility given spending $S$. With $\sigma=2$,
+
+$$
+U(S)=\frac{K S^{1-\sigma}}{1-\sigma}=-\frac{K}{S}.
+$$
+
+Our proposed saving therefore gives $U(2.295391)\simeq-0.456993$. The negative sign comes from $1-\sigma=-1$. More spending makes utility less negative. We must use this utility level when comparing dates. Taking logs was only a shortcut for finding the best mix **at fixed spending**.
+
+Go back to the original Bellman equation. Replace $u_0(c,h)$ with the best utility attainable for the money left after saving. The three choices have become one.
+
+$$
+W_R=\max_{0\leq b'<M} F(b'),\qquad
+F(b')=-\frac{K}{M-b'}+\beta C_j(b').
+$$
+
+The first term gets worse as we save more. The second tells us what we are getting in return. We need to build that second term before we can weigh the two.
+
+### 2.4 What is 0.400 worth at age 30?
+
+We have a number for today. To finish scoring our proposal we need the other half of the Bellman equation. This is where the computer actually begins its work at age 26. It has already solved age 30 by working backward from the last age.
+
+The household will learn its next earnings state $z'$ at age 30. It can adapt its choices then. Today it must pick **one** saving amount before it knows the outcome. So we average tomorrow's optimized values using the probabilities in row 4 of the earnings transition matrix $\Pi_z$.
+
+$$
+C_j(b')=\sum_{z'=0}^{8}\Pi_z(4,z')\,V_{j+1}(b',\mathrm{rent},z',0,0).
+$$
+
+Here $j=2$ means age 26 and $j+1=3$ means age 30. The two zeros mean no children ever born and none at home. The last term $V_{j+1}$ already includes the option of having a child or changing homes at 30.
+
+[Python: solve_bellman_full_markov_income](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L846-L853)
+
+**846.** Start the sum at zero. `Vnr` holds a separate sum for every combination of wealth, tenure, location and the two family counts.
+
+**847.** Choose the table of next-period values. For this stationary problem `continuation_V` is `None`. The program reads the next age from `V` itself.
+
+**848–850.** Loop over the nine future earnings states. Read one probability from row `zz=4`. A state with zero probability contributes nothing.
+
+**851–853.** Take the age-30 value for that future earnings state, multiply by the probability and add the product to the running sum. Each `:` leaves a whole dimension in place. Each wealth row gets its own sum. The code never averages across wealth.
+
+To see one multiplication, focus on wealth row 48. It represents 0.302326 saved. For `znext=4`, the expression on the right reads `V[48, 0, 0, 3, 4, 0, 0]`. That value is $-0.454589$. Its contribution to the sum is
+
+$$
+0.446443\times(-0.454589)\simeq-0.202948.
+$$
+
+Add the other eight terms. Then do the same calculation at row 49. These are the two rows we will need for 0.400.
+
+| Row $i$ | Wealth $b_i$ | Expected value $C_j(b_i)$ |
+|---:|---:|---:|
+| 48 | 0.302326 | −0.498458 |
+| 49 | 0.441860 | −0.464522 |
+
+<details>
+<summary>Check the nine terms and see why saving helps more in bad states</summary>
+
+Multiply each entry in a value column by the probability in its row, then sum down the column. The displayed numbers throughout this example are rounded after calculation.
+
+| Next index | Probability | Value at node 48 | Value at node 49 |
+|---:|---:|---:|---:|
+| 0 | 0.00017547 | −3.906295 | −3.616649 |
+| 1 | 0.00469455 | −2.792620 | −2.630646 |
+| 2 | 0.04780190 | −1.893439 | −1.807076 |
+| 3 | 0.22410639 | −1.155189 | −1.104408 |
+| 4 | 0.44644338 | −0.454589 | −0.424123 |
+| 5 | 0.22410639 | 0.150296 | 0.166484 |
+| 6 | 0.04780190 | 0.612823 | 0.620547 |
+| 7 | 0.00469455 | 0.956562 | 0.960330 |
+| 8 | 0.00017547 | 1.216660 | 1.218529 |
+
+Compare the change in value across the first row with the change across the last. The same extra 0.140 of wealth is worth about 0.290 in utility in the worst earnings state and only 0.002 in the best. The probability of each outcome determines how much that gain matters to the choice at 26.
+
+</details>
+
+[Python: solve_bellman_full_markov_income](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L854-L856)
+
+**854–856.** Allow for death by weighting the value of surviving and the value of leaving an estate. At 26 survival is one in this case. Our two sums pass through unchanged.
+
+[Python: solve_bellman_full_markov_income](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L862-L862)
+
+**862.** Average over how many children remain at home. There is nobody to leave in our example. The row for zero children puts probability one on zero. `Vc` now contains our expected values, still **before** discounting.
+
+### 2.5 How does Python score a saving choice between rows?
+
+There is no row for 0.400. This is the numerical problem. The computer knows tomorrow's value at 0.302326 and 0.441860. It **approximates** the value between them with a straight line. The household can choose any feasible saving amount along that line.
+
+If we walk from the lower wealth level to the upper one, how far along do we get at 0.400?
+
+$$
+w=\frac{0.400-0.302326}{0.441860-0.302326}\simeq 0.700.
+$$
+
+Use the same fraction of the change in value. This is linear interpolation.
+
+[Python: _interp_ranked](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L461-L466)
+
+**461.** Put `idx=48` and `x=0.400`. `bg` is the wealth grid. The numerator measures how far we moved and the denominator is the full distance. `wt` is the fraction $w$.
+
+**462–465.** Keep the weight between zero and one. Neither correction applies here.
+
+**466.** Take 30% of the value on the left and 70% of the value on the right. Inside this helper, `V` is the column of expected values we just built. So
+
+$$
+C_j(0.400)\simeq 0.30(-0.498458)+0.70(-0.464522)
+=-0.474703.
+$$
+
+**Why are we averaging twice?** The nine earnings weights represent economic risk. The two wealth weights express where a chosen amount lies in a table. The renter knows it saved 0.400 for certain.
+
+Now read the function that scores **one** proposal. The code calls the proposed saving `bp` and the available money `Rv`.
+
+[Python: _renter_value](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L472-L475)
+
+**472–474.** Subtract required expenditure and saving. If there is virtually nothing left, return a very low value to rule out that plan. Here `surplus` is 2.295391.
+
+**475.** Does spending exceed `cc`, the 3.059 threshold passed into this function? No. Skip the [fixed six-room calculation](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L476) and take the `else` below.
+
+[Python: _renter_value](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L483-L491)
+
+**483–486.** `ss` is our $S$. The tiny numerical lower bound has no effect here.
+
+**487–490.** `es` adjusts utility for family size. It is one for this renter, so take line 490. The child benefit `pc` is zero. With `oms = -1` the line reads $u=-K/S=-0.456993$.
+
+**491.** Call the interpolation helper, multiply its answer by $\beta$ and add current utility. `Vbar` is the column of expected values. `bp` becomes `x` inside the helper. The last argument `r` supplies the **grid index** 48 used as [`idx`](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L456). The price of renting entered through `Kr`. The program uses the same letter in two different ways.
+
+We can finally add up the two terms in $F$ for our proposal.
+
+$$
+F(0.400)=-0.456993+0.777251(-0.474703)\simeq-0.825956.
+$$
+
+That answers “How good is 0.400?” Line 491 would give us a score for any other feasible amount too. **Where should we try next?**
+
+### 2.6 Should the renter save a little more or a little less?
+
+Start with the consequence tomorrow. Call the wealth levels at rows 48 and 49 $b_L$ and $b_U$, and their expected values $C_L$ and $C_U$. Rewrite the weighted average from line 466 by gathering the two terms that multiply $w$.
+
+$$
+(1-w)C_L+wC_U=C_L+w(C_U-C_L).
+$$
+
+Now insert the weight from line 461. Stop at the left row, then add the gain from moving $b'-b_L$ further along the line.
+
+$$
+C_j(b')\simeq C_L+
+\underbrace{\frac{C_U-C_L}{b_U-b_L}}_{D}(b'-b_L).
+$$
+
+Only $b'$ varies here. Differentiate this line with respect to saving. The constant $C_L$ drops out and the derivative of $b'-b_L$ is one. What remains is $D$, the extra future utility per unit saved. Here is how the solver computes it.
+
+[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L557-L560)
+
+**557–558.** With `ix=48`, subtract the value at row 48 from the value at row 49. Divide by the distance between the wealth levels. We need the denominator because we gained that utility by saving only 0.140 more.
+
+$$
+D=\frac{-0.464522-(-0.498458)}{0.441860-0.302326}
+\simeq 0.243209.
+$$
+
+**559–560.** A zero or negative slope means more saving would cost something today and buy no improvement tomorrow. The program skips the search for an interior maximum on such an interval. Here the slope is positive.
+
+Discount the gain once. We get $\beta D=0.189034$ units of today's utility per extra unit saved. We do not multiply by $R$ again. The code at age 30 already applies $R$ to the wealth the household brings in.
+
+Now ask what the household loses today. We found $U(S)=-K/S$. Differentiate with respect to **spending** first. Each extra unit of spending is worth $K/S^2$. But an extra unit **saved** reduces spending by one, since $S=M-b'$. This is where the minus sign comes from.
+
+$$
+\frac{dU(M-b')}{db'}=\frac{K}{(M-b')^2}\times(-1).
+$$
+
+Combine the two effects. As long as we stay on this one straight segment,
+
+$$
+F'(b')=\underbrace{\beta D}_{\text{gain tomorrow}}
+-\underbrace{\frac{K}{(M-b')^2}}_{\text{cost today}}.
+$$
+
+At our trial of 0.400, the gain is 0.189034 and the cost is $1.048977/2.295391^2=0.199092$. Saving a little more would lower lifetime utility. **We should save less.**
+
+How far should we move? At the left end of this same segment, the household has more to spend today. Sacrificing a little of that spending hurts less.
+
+| Saving | Gain from saving | Cost in current utility | Which way improves the plan? |
+|---:|---:|---:|---|
+| 0.302326 | 0.189034 | 0.183171 | Save more |
+| 0.400000 | 0.189034 | 0.199092 | Save less |
+| 0.441860 | 0.189034 | 0.206557 | Save less |
+
+The endpoint entries use the slope **inside this interval**. We now know the best saving on this segment lies between 0.302326 and 0.400. As we move right, the gain stays constant and the cost rises strictly. They can cross only once.
+
+### 2.7 How does the first-order condition become line 569?
+
+At the crossing, moving one small step in either direction has zero first-order benefit. Set the two rates equal. Solve first for how much to **spend**.
+
+$$
+\frac{K}{S^2}=\beta D
+\quad\Longrightarrow\quad S^2=\frac{K}{\beta D}
+\quad\Longrightarrow\quad S=\sqrt{\frac{K}{\beta D}}.
+$$
+
+We take the positive root because spending must be positive. Here are enough digits to reproduce the calculation on a calculator.
+
+$$
+S^*=\sqrt{\frac{1.048977311}{0.189034488}}\simeq 2.355660.
+$$
+
+Subtract that spending from our resources. The candidate saving is
+
+$$
+b'^*=2.695391-2.355660\simeq 0.339731.
+$$
+
+Here are the lines that perform those two operations. We have already established that the household rents and the room limit is slack. That takes us to the `else` on line 568.
+
+[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L568-L571)
+
+**569.** The expression looks different because the code allows other values of $\sigma$. Before setting $\sigma=2$, differentiate $K S^{1-\sigma}/(1-\sigma)$. The factor $1-\sigma$ from the power cancels the denominator. The result is $K S^{-\sigma}$. Equating that to the discounted gain gives
+
+$$
+S^{-\sigma}=\frac{\beta D}{K}
+\quad\Longrightarrow\quad
+S=\left(\frac{\beta D}{K}\right)^{-1/\sigma}.
+$$
+
+Read line 569 from the inside out.
+
+| Python expression | Meaning for this household | Value |
+|---|---|---:|
+| `beta*slope` | Future gain in today's utility units | 0.189034 |
+| `es*Kr` | Coefficient on marginal utility, $1\times K$ | 1.048977 |
+| `1/(oms-1)` | $1/((1-\sigma)-1)=-1/\sigma$ | −0.5 |
+| `optimal_surplus` | Raise the ratio to that power | 2.355660 |
+
+An exponent of $-0.5$ takes the reciprocal and then the square root. That is exactly the square root we derived above.
+
+**570.** Subtract required expenditure and optimal surplus from available money. Since `dc=0`, the result is `candidate` $=0.339731$. This line is just the budget solved for saving.
+
+**571.** Check whether the proposed answer belongs to the interval whose slope produced it. It does, because $0.302326<0.339731<0.441860$. That makes it the best choice **on this interval**. It still has to beat every other feasible plan.
+
+<details>
+<summary>Try the preceding interval yourself. Should we keep a candidate of 0.415?</summary>
+
+Take rows 47 and 48, covering saving from 0.162791 to 0.302326. Their expected values are $-0.534668$ and $-0.498458$. The discounted slope is 0.201699. Substitute it into the square root formula. You get $b'\simeq0.414884$.
+
+That amount is affordable. But it lies beyond row 48, where the gain per unit saved has already changed. The equation used the wrong slope for 0.414884. Line 571 therefore rejects this candidate. The best point on the preceding interval is its right endpoint. The loop checks that endpoint separately.
+
+</details>
+
+### 2.8 How did the computer find that interval?
+
+We picked the interval around 0.400 to learn the arithmetic. The program starts with **no idea where the optimum is**. It has a table of 120 future values and a budget. Let's go back to where it connects the two, then follow the loop in execution order.
+
+[Python: solve_bellman_full_markov_income](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L879-L882)
+
+**879–882.** Send the expected values `Vc`, the wealth grid, prices, the household's age and earnings information, and the borrowing rules to `_savings_stage`. The four names on the left are destinations for the answers.
+
+[Python: _savings_stage](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L315-L317)
+
+**315.** Read the maximum number of rooms, six.
+
+**316.** In `Vc_arr[:, 0, i, :, :]`, keep all wealth levels, select the renter position and this location, then keep all family types. `flat_nc` [combines the two family indices](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/utils.py#L200) into one column number $n+4m$. Our family is column zero.
+
+**317.** Put the current resources for all starting wealth levels into a single vector. Here is the [call into the numerical routine](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L330). Its first argument is this vector, and its third is the table `Vcr`, called `Vc_flat` [inside the routine](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L582).
+
+The routine loops over [family columns](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L644) and [starting wealth rows](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L665). In this loop `c=0` is a column number and `b=46` is a row number. **Fixing row 46 tells us how much we have today. It does not tell us which row to use tomorrow.** The routine receives all 120 entries of `Vc_flat[:, 0]`. The budget will tell us which ones matter here.
+
+[Python: full_renter_block_kernel](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L686-L695)
+
+**686–689.** Apply the borrowing rule. The [saved settings](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/output/model/local_solution/cases/20261005T182914056402Z_a150bbb2/metadata.json) specify an unsecured credit limit of zero. [The floor function](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L33) turns it into a lower bound of zero. The alternative schedule `natural_floor_v` is absent here.
+
+**690–692.** Keep the higher of this floor and the lowest wealth on the grid. There are negative wealth rows for other households. Our renter cannot choose them. `lo` is zero.
+
+**693–695.** Keep a tiny amount, $10^{-6}$, available for spending above requirements. That gives `hi` $=2.695390$. The safeguard for an empty interval does nothing here. [The caller sets `has_prev_r=0`](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L327), so no previous policy narrows the search.
+
+[Python: full_renter_block_kernel](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L710-L713)
+
+**710–711.** This case has `exhaustive_saving_control` switched on. [The switch](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L767) sends us into `exhaustive_saving_scalar`. “Scalar” means we are now solving for one starting wealth and one family type. The function returns the saving choice first and its value second.
+
+**712–713.** Hand it the bounds, current money, the whole column of future values and the wealth grid. The rest describes rent, the family, preferences and discounting. The final `False` says the household is renting. It tells us which lines to skip when we see `if owner`.
+
+#### Where can the formula change?
+
+At a wealth row, tomorrow's straight line can change slope. At the six-room limit, today's spending rule changes. The code cuts the feasible range at every such point. Within each resulting piece, the same slope and spending rule apply throughout.
+
+For our renter the room limit never binds. The list starts at zero, passes through wealth rows 47 to 65 and ends at `hi`, just short of row 66. That makes **21 endpoints and 20 intervals**. Row 46 is already the lower bound, so it appears only once.
+
+<details>
+<summary>Build the two arrays points and ranks, line by line</summary>
+
+[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L514-L520)
+
+**514–516.** `nb` counts all wealth rows. [`_rank(bg, x)`](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L440) returns the last index whose grid value is at most `x`. Zero is row 46, so `g0=47` is the first row strictly inside the feasible interval.
+
+**517–520.** Row 65 is the last row at or below `hi`. Python stops before the upper index of `range`, so set `g1=66`. If `hi` itself were a grid point, line 520 would exclude it from the interior rows to avoid counting it twice.
+
+[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L521-L528)
+
+**521–523.** Start with no extra boundary. **524–528.** For a renter, solve $M-dc-b'=\mathrm{cap}$ for $b'$. The result here is $-0.364$, outside the feasible range. The flag stays false.
+
+[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L529-L540)
+
+**529–531.** Reserve space for the interior rows, both bounds and one possible extra boundary. `n` counts filled entries. Here it is a counter local to the function, unrelated to children.
+
+**532.** Store the lower bound and its grid index. Increase the count. On lines with several assignments, read from left to right.
+
+**533–537.** Walk through the interior wealth rows in order. Insert the room boundary before the next row if necessary. For this household we simply copy each wealth level and its index.
+
+**538–540.** Insert any remaining room boundary, then the upper limit. Here is part of the resulting list.
+
+| Position `k` | `points[k]`, amount saved | `ranks[k]`, index used for interpolation |
+|---:|---:|---:|
+| 0 | 0 | 46 |
+| 1 | 0.162791 | 47 |
+| 2 | 0.302326 | 48 |
+| 3 | 0.441860 | 49 |
+| 19 | 2.674419 | 65 |
+| 20 | 2.695390 | 65 |
+
+The last two positions have the same rank because the upper limit lies inside the segment from row 65 to row 66. We can use the value at row 66 to interpolate, even though the household cannot save that much.
+
+</details>
+
+#### Follow one pass through the loop
+
+The loop starts at `k=0`. On its third pass `k=2`. This is where the household encounters the interval we solved by hand.
+
+[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L541-L550)
+
+**541.** Before the loop, set the best value so low that the first feasible plan will beat it. Set the corresponding saving to the lower bound. These two variables survive from one pass to the next.
+
+**542–544.** Read the next endpoint `x` and its position `r` on the original wealth grid. At `k=2` these are 0.302326 and 48.
+
+**545–548.** Skip the owner calculation. Evaluate the renter at `x` using the same function that scored our 0.400 proposal. The value at this endpoint is $-0.825767$.
+
+**549–550.** If the endpoint beats the best previous plan, replace **both** the record value and the amount saved. On this pass it beats the previous best of $-0.829761$ at 0.162791. Now we check whether the space to its right contains something better.
+
+[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L551-L560)
+
+**551–552.** If this is the last point, or there is essentially no distance to the next point, there is no interior to search. `continue` advances the loop. The endpoint has already been scored.
+
+**553–556.** Locate the middle of the interval. The midpoint tells us which formula applies. It is never entered in the competition as a proposed saving. Outside the wealth grid the interpolation is flat. Here the midpoint is inside.
+
+**557–560.** Compute the slope from rows 48 and 49 as in section 2.6. It is positive, so keep going.
+
+[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L561-L571)
+
+**561–563.** Skip the owner formula. **564–567.** Skip the capped renter formula because spending at the midpoint is below `cap`. Splitting at the room boundary earlier makes that test valid for the entire interval.
+
+**568–571.** Execute the first-order condition from section 2.7. We have found an admissible interior point, 0.339731. We still need to score it.
+
+[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L572-L578)
+
+**572–575.** Take the renter branch. At 0.339731 the interpolation weight on row 49 is 0.268075. The age-30 expected value is $-0.489361$. Today's utility is $-0.445301$. Add the discounted future term just as we did for 0.400.
+
+**576–577.** The sum is $-0.825657$. It beats the current record, $-0.825767$. Save the new pair as `best` and `bpbest`. Then go back to line 542.
+
+**578.** The indentation matters. The return is **outside** the loop. The program checks the rest of the intervals before returning the winning pair. Here is what happened on four successive passes. The middle column shows the implied saving **before** the test on line 571.
+
+| Interval | Implied saving | What happens on line 571? |
+|---|---:|---|
+| 0 to 0.162791 | 0.546419 | Too far right |
+| 0.162791 to 0.302326 | 0.414884 | Too far right |
+| 0.302326 to 0.441860 | 0.339731 | Inside. Evaluate it. |
+| 0.441860 to 0.581395 | 0.295906 | Too far left |
+
+Across all 20 intervals, only one interior candidate passes. There are 21 endpoints to compare it with. Here are the closest endpoints, the winner and our original proposal for comparison. The 0.400 row is our hand calculation.
+
+| Saving | Utility today | Discounted future | Total |
+|---:|---:|---:|---:|
+| 0.302326 | −0.438340 | −0.387427 | −0.825767 |
+| **0.339731** | **−0.445301** | **−0.380356** | **−0.825657** |
+| 0.400000 | −0.456993 | −0.368963 | −0.825956 |
+| 0.441860 | −0.465482 | −0.361050 | −0.826532 |
+
+#### Why is this enough?
+
+Within a segment the gain from saving is constant and the cost rises. The maximum must be at an endpoint or at the one crossing, if it exists. The loop checks both possibilities on every segment. Even if the best plan is exactly at a change of slope, the endpoint test will catch it.
+
+Restricting choices to the wealth grid would give 0.302326 here. That is about 11% below the best saving, although the two utility values differ by only 0.000110. And a single first-order condition for the whole range would assume away changes in the return to saving. For example, a little more wealth can make a home purchase feasible next period. The interval search needs no assumption that all the slopes decline together.
+
+The result is a global maximum for this renter **given the linearly interpolated continuation values and the numerical spending bound**. We have not shown that the underlying continuous value function is exactly linear between rows.
+
+### 2.9 Where does the answer go?
+
+Return to `full_renter_block_kernel`. We now know the saving that produced the highest utility. The program has to report what the household actually consumes and rents under that plan.
+
+[Python: full_renter_block_kernel](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L747-L748)
+
+**747–748.** Write the winning amount and value into row 46, column zero. The first is a policy, measured in units of wealth. The second is the value of following that policy, measured in lifetime utility.
+
+[Python: full_renter_block_kernel](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L761-L767)
+
+**761–765.** Subtract required spending and the **winning** saving from resources. We have $S=2.695391-0.339731\simeq2.355660$, so we take the `else`.
+
+**766–767.** Multiply spending by the housing share and divide by rent. The code multiplies by `inv_ri`, which equals $1/r$. It gives 4.620292 extra rooms. The required rooms `hbc` are zero, so 4.620292 is also the total. The test against six fails.
+
+[Python: full_renter_block_kernel](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L780-L789)
+
+**780–781.** We are back at our spending shares. Consumption is $0.733\times 2.355660\simeq1.726698$.
+
+**782–786.** The code first constructs numbers subject to reporting floors. This feasible exhaustive solution passes line 784, so lines 785 and 786 use the same allocation as the objective.
+
+**787–789.** Add back the two requirements, both zero here. Return the four arrays. Check the budget before going any further.
+
+$$
+\underbrace{1.726698}_{c}+\underbrace{0.628961}_{rh}
++\underbrace{0.339731}_{b'}\simeq 2.695391.
+$$
+
+[Python: _savings_stage](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L413-L416)
+
+**413–416.** Unpack the family column into the two indices $(n,m)=(0,0)$. The second index on the left is zero because this is the rental alternative. `Vd` receives the optimized value, `bd` the saving, `cd` consumption and `hd` rented rooms. The owner alternatives are filled in separately.
+
+[Python: solve_bellman_full_markov_income](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L895-L897)
+
+**895–897.** Put age `j=2` and today's earnings index `zz=4` back in. The answer to our question is now in `bp_pol[46, 0, 0, 2, 4, 0, 0]`. The stored policy in the October teaching case agrees with the calculation above.
+
+**Explain the result without the code.** The renter saves about 0.340. At that amount, the utility cost of cutting today's optimally divided spending by a little more equals the discounted gain from greater wealth at 30. We know it beats the alternatives because we also checked every point where that trade-off can change.
+
+### 2.10 What changes when a child lives at home?
+
+Keep income, starting wealth and rent fixed. Change just the family outcome from no birth to a first birth. The code now uses column $1+4\times1=5$. Two parts of the calculation change.
+
+**Tomorrow's value changes.** One child has been born. Next period that child can be at home or away. First do the nine-state earnings average from section 2.4 twice. Call the expected lifetime value with the child still at home $A_1(b')$ and the value with the child away $A_0(b')$. Now average those two values using the probabilities of leaving and staying.
+
+$$
+C_j(b')=\tfrac{2}{9}A_0(b')+\tfrac{7}{9}A_1(b').
+$$
+
+[Python: apply_child_aging](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L1473-L1475)
+
+**1473–1475.** Fix children ever born at `nn=1` and read the transition probabilities for the count at home. Arrange the future values with one column for each possible count. Multiplying by `Pi.T` weights those columns by the appropriate probability row. This is what the call on line 862 did for us earlier.
+
+The model tracks the number at home without tracking each child's age. Even a newborn therefore has a $2/9$ chance of leaving by the next four-year date in this approximation. That assumption affects the duration of the housing response.
+
+**Today's allocation changes too.** The first 2.588 rooms now meet a requirement $\bar h_1$. The family gets housing services from additional rooms. The cost of the requirement is $r\bar h_1\simeq0.352322$. Try keeping the childless household's saving of 0.339731. How many rooms would the parent want?
+
+$$
+h=\bar h_1+\frac{(1-\alpha)(M-r\bar h_1-0.339731)}{r}\simeq 6.517.
+$$
+
+This time the room limit binds. Below saving of about 0.604 the parent wants more than six rooms. Line 525 inserts that boundary into the search. Within the capped region, the rent bill is fixed. An extra unit saved comes entirely out of other consumption. That is why there is a second formula on lines 564–567.
+
+**Does having a child make saving less valuable?** In this interval the discounted gain from an extra unit of saving actually rises from 0.189 to 0.301. But at the old saving choice the parent's marginal cost of giving up consumption rises even more, to 0.309. The parent wants to save less. Repeating the search with the new costs and new future values gives 0.317300.
+
+<details>
+<summary>Derive the capped formula and match it to lines 564–567</summary>
+
+[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L564-L567)
+
+**564.** At the midpoint, is spending after requirements high enough to want more than six rooms? If so, set $h=6$. Now $c=M-6r-b'$.
+
+**565.** With housing fixed, the part of the bundle that depends on usable rooms is a constant. Here the code reuses the name `K` for $K_h=(6-\bar h_1)^{(1-\alpha)(1-\sigma)}$. The coefficient `es` adjusts for family size.
+
+**566.** Current utility excluding the additive child benefit is now $\mathrm{es}\,K_h c^{\alpha(1-\sigma)}/(1-\sigma)$. Differentiate with respect to $c$. The marginal cost of saving is $\mathrm{es}\,K_h\alpha c^{\alpha(1-\sigma)-1}$. Equate this to the discounted slope of the **parent's** continuation value and solve for $c$.
+
+$$
+c^*=\left(\frac{\beta D}{\mathrm{es}\,K_h\alpha}\right)^{1/(\alpha(1-\sigma)-1)}.
+$$
+
+To reproduce the slope, read the same two wealth rows for a parent. Both $A$ columns already average over earnings.
+
+| Wealth row | $A_0$ | $A_1$ | $(2A_0+7A_1)/9$ |
+|---|---:|---:|---:|
+| 48 | 0.037127 | −0.008520 | 0.001624 |
+| 49 | 0.073152 | 0.050686 | 0.055678 |
+
+Divide the change in the last column by the wealth difference, then discount. This gives $\beta D\simeq0.301101$. With $\mathrm{es}=1.233768$ and $K_h=0.720594$, the optimal consumption is 1.561310.
+
+**567.** Required consumption is zero here. Subtract the six-room rent bill of 0.816781 from resources. After 1.561310 of other consumption, the parent has 0.317300 to save. Line 571 still checks the interval. The other intervals and endpoints still compete.
+
+</details>
 
 <details>
 <summary>Where do family size and the child benefit enter utility?</summary>
@@ -217,114 +728,18 @@ The next lines compute the separate benefit for positive counts of children at h
 
 `es` in [the numerical functions](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L470) equals $e_m^{\sigma-1}$. The additive benefit is `pc`. The fixed utility cost of a first birth will enter later. The utility term common to all housing options for the same $m$ cancels in **that** tenure comparison. It matters when comparing family outcomes.
 
-You will see `flat_nc` and `unflat_nc`. [These two functions](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/utils.py#L200) temporarily combine the two family axes into one column. `order="F"` makes the first family index vary fastest. For four possible $n$ values, column number is $n+4m$. Column 5 is $(1,1)$, while column 1 is $(1,0)$. The economics has not changed.
-
 </details>
 
-### How does the solver choose saving between grid points?
+[Python: full_renter_block_kernel](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L767-L768)
 
-The household can save 0.340 even though the surrounding grid points are 0.302 and 0.442. The grid tells the computer where it knows next period's value. We still have to choose saving **between** those points.
+**767–768.** Once the winning saving is known, check the room limit again. At the parent's optimum the rent bill is $6r$. Subtract it and saving from resources. This leaves 1.561 for consumption.
 
-Here is the call that selects the search method in this case. A kernel is a numerical routine that repeats a calculation over many states. The [saved settings](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/output/model/local_solution/cases/20261005T182914056402Z_a150bbb2/metadata.json) turn on `exhaustive_saving_control`. The [household solver](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L767) uses this setting to select the branch below.
+| Conditional on renting | Consumption | Rooms | Saving |
+|---|---:|---:|---:|
+| No birth | 1.727 | 4.620 | 0.340 |
+| First birth | 1.561 | 6.000 | 0.317 |
 
-[Python: full_renter_block_kernel](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L710-L713)
-
-`lo` and `hi` are the permissible saving bounds. `Vc_flat[:, c]` is the schedule of continuation values for a single family type. In this block the letter `c` indexes a column of family types. It does not denote consumption.
-
-Within any one grid interval the program approximates tomorrow's expected value by a straight line. The gain in future utility from one more unit saved is the line's slope $D$.
-
-[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L557-L560)
-
-Here is the calculation for our childless renter.
-
-| Saving node | Wealth | Expected utility at 30 |
-|---|---:|---:|
-| 48 | 0.302326 | −0.498458 |
-| 49 | 0.441860 | −0.464522 |
-
-Divide the increase in expected utility by the increase in wealth. The result is $D=0.24321$. With four-year discount factor $\beta=0.77725$, the gain in today's utility units is $\beta D=0.18903$. If the slope were negative, saving more in this interval would reduce both current and future utility. That explains the `continue` on line 560. The endpoints are still evaluated.
-
-**What does the household give up today?** For a childless renter below the room cap, substitute the spending shares into the utility function. Let $S=Rb+y-b'$ denote expenditure. Using the optimal shares gives $c=\alpha S$ and $h=(1-\alpha)S/r$. Raising the consumption and housing bundle to the power $1-\sigma$ gives the following current utility,
-
-$$
-u_0=\frac{K S^{1-\sigma}}{1-\sigma},\qquad
-K=\left[\alpha^\alpha
-\left(\frac{1-\alpha}{r}\right)^{1-\alpha}\right]^{1-\sigma}.
-$$
-
-The first block computes the constant `Kr` and the second evaluates the objective for a trial saving choice. For a childless renter, `ss` is $S$, `es=1` and the separate benefit from children `pc` is zero.
-
-[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L510-L513)
-
-[Python: _renter_value](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L487-L491)
-
-Line 490 computes current utility. Line 491 adds $\beta C_j(b')$, reading the future value between grid nodes. There is a naming trap here. The argument `r` in `_interp_ranked` is the index used to locate the interpolation interval. The rent has already entered through `Kr`. You can see where the routine [assigns that index](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L544).
-
-Now increase saving by one small unit. Expenditure falls by the same amount, so the marginal cost is $K S^{-\sigma}$. At an interior optimum this equals the discounted gain,
-
-$$
-KS^{-\sigma}=\beta D,\qquad b'=Rb+y-\left(\frac{K}{\beta D}\right)^{1/\sigma}.
-$$
-
-The program solves this equation analytically on each interval. It switches formula if the renter hits the room cap. A new trial point is relevant only when it falls inside the interval whose slope we used.
-
-[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L564-L571)
-
-Take the `else` on line 568. In the childless case `es=1`, `dc=0` and `Kr` is $K$. Since `oms` means $1-\sigma$, the coded power `1/(oms-1)` is $-1/\sigma$. That negative exponent flips the ratio inside the parentheses. This is precisely the equation above.
-
-With $K=1.04898$ and $\sigma=2$, the optimal spending level is about 2.356. Subtract it from 2.695 and we recover **saving of 0.340**. The earlier budget is now the solution of a maximization problem.
-
-[Python: exhaustive_saving_scalar](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L575-L578)
-
-Line 575 evaluates the renter's objective at the candidate. The comparison keeps the best value and the saving choice that produced it. The routine also tries the [points where the room cap starts to bind](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L524) and [all interval endpoints](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/kernels.py#L542). Taking the best across intervals matters because the value of crossing a future down-payment threshold can change the slope sharply.
-
-<details>
-<summary>Check all nine earnings states and compare the interior saving choice with both endpoints</summary>
-
-Fix the choice to rent and the outcome to no birth. At age 30 the continuation value still depends on earnings. For grid node 48, the probability of earnings state 4 is $0.446443$ and its value is $-0.454589$. This one term contributes $-0.202948$ to the expectation. What about the other eight terms? Each row below describes one possible earnings state next period. Read across a row to see what extra saving buys in that state. Multiply each value by its probability, then add down the column. The current earnings index is still 4.
-
-| Next index | Probability | Value at node 48 | Value at node 49 |
-|---:|---:|---:|---:|
-| 0 | 0.00017547 | −3.906295 | −3.616649 |
-| 1 | 0.00469455 | −2.792620 | −2.630646 |
-| 2 | 0.04780190 | −1.893439 | −1.807076 |
-| 3 | 0.22410639 | −1.155189 | −1.104408 |
-| 4 | 0.44644338 | −0.454589 | −0.424123 |
-| 5 | 0.22410639 | 0.150296 | 0.166484 |
-| 6 | 0.04780190 | 0.612823 | 0.620547 |
-| 7 | 0.00469455 | 0.956562 | 0.960330 |
-| 8 | 0.00017547 | 1.216660 | 1.218529 |
-
-Notice how much more the extra wealth is worth at the lowest earnings state than at the highest. The household must choose saving before it learns the next earnings state. This is why the probability weights matter. With no children to age and survival equal to one, the two expectations are
-
-| Node | Wealth | Expected value at 30 |
-|---|---:|---:|
-| 48 | 0.302326 | −0.498458 |
-| 49 | 0.441860 | −0.464522 |
-
-The slope is the change in value divided by the change in wealth. It is positive even though both values are negative. Multiply by $\beta=0.777251$ to get $0.189034$. Here $K=1.048977$, $\sigma=2$ and resources are $2.695391$. Substitution gives
-
-$$
-b'=2.695391-\sqrt{1.048977/0.189034}\simeq0.33973.
-$$
-
-Does the interior point actually beat both endpoints? Cover the last column and add the two components yourself.
-
-| Saving | Flow utility | Discounted continuation | Sum |
-|---:|---:|---:|---:|
-| 0.302326 | −0.438340 | −0.387427 | −0.825767 |
-| **0.339731** | **−0.445301** | **−0.380356** | **−0.825657** |
-| 0.441860 | −0.465482 | −0.361050 | −0.826532 |
-
-Increasing saving from the lower node costs about 0.00696 in current utility and gains 0.00707 in discounted continuation. Those almost cancel. Rounding every saving choice to a grid point could therefore change the amount saved materially while barely moving the value. The code must also compare other intervals to establish a global optimum for the interpolated problem.
-
-</details>
-
-**What leaves this stage?** For each housing alternative we have the best value, consumption, rented rooms and saving. The solver calls these `Vd, cd, hd, bd`. It saves the policies at age `j` and earnings state `zz` before comparing homes.
-
-[Python: solve_bellman_full_markov_income](../../../output/model/review_bundle_estate_a/Estate_A_Overnight_Chain11_Review/code/model/experiments/birth_count_choice/model/engine/household.py#L895-L897)
-
-For a household that keeps renting, we can now read `hR_pol` and `bp_pol`. To find out whether it actually keeps renting, we still have to value the homes it could buy.
+The extra 1.380 rooms cost about 0.188. The family pays for them partly by consuming less and partly by saving less. This comparison holds tenure fixed. To decide how many rooms the household will actually occupy, we still need to work out whether it buys a home.
 
 ## 3. Buying a home and trying for a child
 
