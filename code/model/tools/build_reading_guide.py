@@ -10,10 +10,14 @@ from __future__ import annotations
 
 import argparse
 import html
+import io
 import json
+import keyword
 import re
 import subprocess
 import sys
+import textwrap
+import tokenize
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -60,15 +64,15 @@ def source_group(path: Path, root: Path) -> str:
     return "Project tools / other"
 
 
-def resolve_target(href: str, document: Path, root: Path) -> tuple[Path | None, int | None]:
-    """Resolve a Markdown href and its optional GitHub-style ``#L42`` line."""
+def resolve_target(href: str, document: Path, root: Path) -> tuple[Path | None, int | None, int | None]:
+    """Resolve a Markdown href and optional ``#L42`` or ``#L42-L47`` fragment."""
     decoded = unquote(html.unescape(href))
     parsed = urlsplit(decoded)
     if parsed.scheme or parsed.netloc:
-        return None, None
+        return None, None, None
     raw_path = parsed.path
     if not raw_path:
-        return None, None
+        return None, None, None
     candidate = Path(raw_path)
     resolved = candidate if candidate.is_absolute() else (document.parent / candidate)
     # resolve(strict=False) also normalizes the many ../../../ links in the guide.
@@ -82,15 +86,18 @@ def resolve_target(href: str, document: Path, root: Path) -> tuple[Path | None, 
             raise ValueError(f"external link is not under {EXTERNAL_ROOT}: {href}") from exc
     fragment = parsed.fragment
     if not fragment:
-        return resolved, None
-    match = re.fullmatch(r"L(\d+)", fragment)
-    if not match:
-        # Normal document anchors do not identify source lines.
-        return resolved, None
-    line = int(match.group(1))
-    if line < 1:
-        raise ValueError(f"bad source line in link: {href}")
-    return resolved, line
+        return resolved, None, None
+    match = re.fullmatch(r"L(\d+)(?:-L(\d+))?", fragment)
+    if match:
+        first_line = int(match.group(1))
+        last_line = int(match.group(2) or match.group(1))
+        if first_line < 1 or last_line < first_line:
+            raise ValueError(f"bad source line range in link: {href}")
+        return resolved, first_line, last_line if match.group(2) else None
+    if fragment.startswith("L"):
+        raise ValueError(f"malformed source line range in link: {href}")
+    # Normal document anchors do not identify source lines.
+    return resolved, None, None
 
 
 def discover_sources(markdown: str, document: Path, root: Path) -> dict[Path, Source]:
@@ -98,17 +105,15 @@ def discover_sources(markdown: str, document: Path, root: Path) -> dict[Path, So
     for _label, href in LINK_RE.findall(markdown):
         if href.startswith("#"):
             continue
-        target, line = resolve_target(href, document, root)
+        target, first_line, last_line = resolve_target(href, document, root)
         if target is not None and target.name == "readout_index.json":
             continue
         if target is None or target.suffix.lower() not in SOURCE_SUFFIXES:
             continue
         if not target.is_file():
             raise FileNotFoundError(f"linked source file does not exist: {href} -> {target}")
-        text = target.read_text(encoding="utf-8")
-        if line is not None and line > len(text.splitlines()):
-            raise ValueError(f"linked line {line} is outside {target}")
         if target not in found:
+            text = target.read_text(encoding="utf-8")
             ident = f"s{len(found) + 1:03d}"
             found[target] = Source(
                 ident=ident,
@@ -117,7 +122,108 @@ def discover_sources(markdown: str, document: Path, root: Path) -> dict[Path, So
                 group=source_group(target, root),
                 text=text,
             )
+        if first_line is not None:
+            source_lines_count = len(found[target].text.splitlines())
+            final_line = last_line or first_line
+            if final_line > source_lines_count:
+                raise ValueError(
+                    f"linked source line range L{first_line}-L{final_line} is outside {target}"
+                )
     return found
+
+
+def excerpt_lines(source: Source, first_line: int, last_line: int) -> list[str]:
+    lines = source.text.splitlines()
+    if first_line < 1 or last_line < first_line or last_line > len(lines):
+        raise ValueError(
+            f"source line range L{first_line}-L{last_line} is outside {source.path} "
+            f"(has {len(lines)} lines)"
+        )
+    # Preserve source, except for common leading blank indentation and trailing space.
+    return textwrap.dedent("\n".join(line.rstrip() for line in lines[first_line - 1:last_line])).split("\n")
+
+
+def highlight_excerpt_lines(lines: list[str]) -> list[str]:
+    """Add brief non-semantic annotations; fall back to escaped source safely."""
+    spans: list[list[tuple[int, int, str]]] = [[] for _ in lines]
+    try:
+        tokens = tokenize.generate_tokens(io.StringIO("\n".join(lines)).readline)
+        for token in tokens:
+            css_class = (
+                "kw" if token.type == tokenize.NAME and keyword.iskeyword(token.string)
+                else "str" if token.type == tokenize.STRING
+                else "comment" if token.type == tokenize.COMMENT
+                else None
+            )
+            if css_class is None:
+                continue
+            (start_row, start_column), (end_row, end_column) = token.start, token.end
+            for row in range(start_row, end_row + 1):
+                if not 1 <= row <= len(lines):
+                    continue
+                start = start_column if row == start_row else 0
+                end = end_column if row == end_row else len(lines[row - 1])
+                if start < end:
+                    spans[row - 1].append((start, end, css_class))
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        return [html.escape(line) for line in lines]
+
+    rendered: list[str] = []
+    for line, line_spans in zip(lines, spans):
+        cursor, pieces = 0, []
+        for start, end, css_class in sorted(line_spans):
+            if start < cursor or end > len(line):
+                return [html.escape(original) for original in lines]
+            pieces.extend((html.escape(line[cursor:start]),
+                           f'<span class="{css_class}">{html.escape(line[start:end])}</span>'))
+            cursor = end
+        pieces.append(html.escape(line[cursor:]))
+        rendered.append("".join(pieces))
+    return rendered
+
+
+def source_excerpt(source: Source, first_line: int, last_line: int, function_name: str) -> str:
+    lines = excerpt_lines(source, first_line, last_line)
+    rendered_lines = highlight_excerpt_lines(lines)
+    short_path = "/".join(source.path.parts[-2:])
+    line_label = str(first_line) if first_line == last_line else f"{first_line}\u2013{last_line}"
+    caption = (
+        f'<figcaption><a href="#src-{source.ident}-L{first_line}" data-source="{source.ident}" '
+        f'data-line="{first_line}" title="{html.escape(source.display_path, quote=True)}">'
+        f'{html.escape(short_path)} \u00b7 {line_label}</a> '
+        f'<span class="function-name">{html.escape(function_name)}</span></figcaption>'
+    )
+    rows = "".join(
+        f'<span class="source-row"><span class="line-no" aria-hidden="true">{line}</span>'
+        f'<span class="line-code">{code}</span></span>'
+        for line, code in zip(range(first_line, last_line + 1), rendered_lines)
+    )
+    return f'<figure class="source-excerpt">{caption}<pre><code>{rows}</code></pre></figure>'
+
+
+def expand_source_excerpts(article: str, document: Path, root: Path, sources: dict[Path, Source]) -> str:
+    """Replace exact standalone Python range links with inline source excerpts."""
+    paragraph_re = re.compile(r"<p>\s*(.*?)\s*</p>", re.S | re.I)
+
+    def replace(match: re.Match[str]) -> str:
+        link = HTML_LINK_RE.fullmatch(match.group(1))
+        if not link:
+            return match.group(0)
+        _before, _quote, href, _after, label = link.groups()
+        target, first_line, last_line = resolve_target(href, document, root)
+        label_text = plain_text(label)
+        if (target is None or target.suffix.lower() != ".py" or last_line is None
+                or not label_text.startswith("Python: ")):
+            return match.group(0)
+        function_name = label_text.removeprefix("Python: ")
+        if not re.fullmatch(r"[A-Za-z_]\w*", function_name):
+            raise ValueError(f"Python excerpt label must name one function: {label_text!r}")
+        source = sources.get(target)
+        if source is None:
+            raise RuntimeError(f"source was not discovered: {href}")
+        return source_excerpt(source, first_line, last_line, function_name)
+
+    return paragraph_re.sub(replace, article)
 
 
 def pandoc_html(document: Path) -> str:
@@ -187,13 +293,18 @@ def rewrite_links(article: str, document: Path, root: Path, sources: dict[Path, 
         before, quote, href, after, label = match.groups()
         if href.startswith("#"):
             return match.group(0)
-        target, line = resolve_target(href, document, root)
+        target, line, last_line = resolve_target(href, document, root)
         suffix = target.suffix.lower() if target else ""
         if suffix == ".html":
             return f'<span class="separate-guide">{label} (earlier guide, separate file)</span>'
         if target and target.name in {"CALIBRATION_STATUS.md", "readout_index.json"}:
             return f'<span class="local-reference">{label} (local reference)</span>'
         if target and suffix in SOURCE_SUFFIXES:
+            if last_line is not None:
+                raise ValueError(
+                    "Python source ranges must be standalone links labelled 'Python: function_name': "
+                    f"{href}"
+                )
             source = sources.get(target)
             if source is None:
                 raise RuntimeError(f"source was not discovered: {href}")
@@ -230,6 +341,7 @@ def build(root: Path, output: Path) -> tuple[int, int]:
     sources = discover_sources(markdown, document, root)
     article = pandoc_html(document)
     article, headings = add_heading_ids(article)
+    article = expand_source_excerpts(article, document, root, sources)
     article = rewrite_links(article, document, root, sources)
     article = TABLE_RE.sub(r'<div class="table-scroll">\1</div>', article)
     result = (template.replace("{{ARTICLE}}", article)

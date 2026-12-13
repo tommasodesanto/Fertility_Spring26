@@ -1,23 +1,27 @@
 # `code/model/docs/`
 
-## Start with one household
+## Start with the stationary price equation
 
-Open [Reading the housing and fertility model](READ_THE_MODEL.html) in a browser.
-The single HTML file includes the six lessons, equations, worked examples and
-linked Python sources. Start with part 1 and follow a 26-year-old renter from
-the budget constraint through the Bellman equation, the population distribution,
-equilibrium, calibration and a dated transition. Select a source link to inspect
-the relevant line alongside the explanation. The file can be moved and read offline.
+Open [Solving the housing and fertility model](READ_THE_MODEL.html) in a browser.
+The guide starts with the equilibrium condition, then follows one household
+through the decisions and population calculations needed to evaluate it.
+Each chapter pairs economic questions and equations with numbered excerpts
+from the Python files. Select a filename above an excerpt to see the full
+function alongside the explanation. The single HTML file works offline.
 
 The optional [state reader](../tools/read_household.py) and
 [Bellman exercise](../tools/rebuild_household.py) use the October 5 Estate A
 archive on Tommaso's Mac. The December transition has a separate source trail
-in part 5. These are teaching examples. See the source notes in the final
+in section 7. Section 8 includes the exercises and source notes. Read that
 section before transferring an equation or result to a different run.
 
 ### Rebuilding the HTML
 
-Edit [the Markdown source](READ_THE_MODEL.md). The [builder](../tools/build_reading_guide.py)
+Edit [the Markdown source](READ_THE_MODEL.md). To quote Python directly from
+the linked file, use a standalone paragraph such as
+`[Python: function_name](path/to/file.py#L10-L16)`. Check the named function,
+the lines and the surrounding economics after any change to the linked code.
+The [builder](../tools/build_reading_guide.py)
 combines it with the [template](../tools/reading_guide.html), [reader controls](../tools/reading_guide.js)
 and the linked files as they exist at build time. A rebuild requires Pandoc,
 Python and the local model and run files, including the December files outside

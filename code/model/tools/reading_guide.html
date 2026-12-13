@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Reading the Model</title>
+  <title>Solving the housing and fertility model</title>
   <style>
     :root {
       color-scheme: light;
@@ -56,6 +56,18 @@
     #article pre { overflow-x: auto; max-width: 100%; margin: 1.1rem 0 1.5rem; padding: 1rem 1.1rem; border: 1px solid var(--rule); background: var(--soft); line-height: 1.55; tab-size: 4; }
     #article pre code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1em; }
     #article pre { overflow-wrap: anywhere; }
+    #article figure.source-excerpt { min-width: 0; max-width: 100%; margin: 1.2rem 0 1.7rem; }
+    #article figure.source-excerpt figcaption { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .8rem; row-gap: .15rem; margin-bottom: .35rem; color: var(--muted); font: .8rem/1.45 var(--sans); }
+    #article figure.source-excerpt figcaption a { overflow-wrap: anywhere; }
+    #article figure.source-excerpt .function-name { color: var(--ink); font-weight: 600; }
+    #article figure.source-excerpt pre { min-width: 0; max-width: 100%; margin: 0; padding: .7rem .8rem; overflow-x: hidden; overflow-y: visible; background: #f7f7f3; line-height: 1.52; }
+    #article figure.source-excerpt pre > code { min-width: 0; white-space: normal; overflow-wrap: anywhere; font-size: 1em; }
+    #article figure.source-excerpt .source-row { display: grid; grid-template-columns: minmax(3.5ch, max-content) minmax(0, 1fr); column-gap: 1ch; min-width: 0; }
+    #article figure.source-excerpt .line-no { color: #777b73; text-align: right; user-select: none; }
+    #article figure.source-excerpt .line-code { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); user-select: text; }
+    #article figure.source-excerpt .kw { color: #315c58; font-weight: 650; }
+    #article figure.source-excerpt .str { color: #80542c; }
+    #article figure.source-excerpt .comment { color: #777c71; font-style: italic; }
     #article table { border-collapse: collapse; width: 100%; font: .9rem/1.5 var(--sans); }
     .table-scroll { max-width: 100%; overflow-x: auto; margin: 1.3rem 0 1.7rem; }
     #article th, #article td { padding: .55rem .7rem; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
@@ -149,7 +161,7 @@
 <body>
   <header id="topbar">
     <button id="menu" type="button" aria-controls="toc">Contents</button>
-    <span class="book-name">Reading the Model</span>
+    <span class="book-name">Solving the housing and fertility model</span>
     <button id="browse" type="button" aria-controls="reader">Source files</button>
   </header>
   <div class="layout">
