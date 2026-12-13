@@ -1,0 +1,177 @@
+% Draft appendix subsection, 2026-12-13. Replaces the content of the
+% "Twin births" subsection (app:twins) in A1_housing_stock.tex.
+% Numbers: output/national_acs_comparison/twins_pseudo_panel_20261211/collected/fs/
+% (commit 4c997be3, branch claude/project-thread-af40o0).
+
+\subsection{Twin births in the matched pseudo-panel}
+\label{app:twins}
+
+The pseudo-panel of Appendix~\ref{app:acs-pseudo-panel} traces housing around
+the first birth, but the timing and number of births are chosen. Twin births
+supply variation in the number of children that the mother does not choose. A
+woman whose first birth is a twin birth has two children at once; a woman
+whose first birth is a single child has one, and may or may not have a second
+later. I run the event study of Appendix~\ref{app:acs-pseudo-panel} separately
+for the two groups and compare their housing paths. The pseudo-event study
+follows \citet{klevenGeographyChildPenalties2025}; \citet{klevenChildrenGenderInequality2019}
+compare event-study estimates with an instrumental-variable estimate based on
+the sex composition of the first two children. Here the instrument operates
+inside the event study.
+
+\subsubsection*{Twin births.}
+The ACS household roster links each child to the mother living in the
+household. I classify a first birth as a twin birth when the mother's two
+oldest children in the household have the same age. The ACS records age in
+whole years and does not record the quarter of birth, so the indicator also
+counts siblings born less than a year apart; it is a proxy for a twin birth.
+Mothers after the birth carry their own indicator. Each childless woman in
+the pre-birth years carries the indicator of the mother she is matched to,
+so that the comparison before the birth is between the matched counterparts
+of twin and single-birth mothers. Among women whose first child is less than
+a year old, 2.84 percent have a twin birth by this definition (3,300 of
+116,357).
+
+\subsubsection*{Specification.}
+Let $T_i = 1$ if the first birth of mother $i$ (or of the mother matched to
+pseudo-observation $i$) is a twin birth, and let $t$ denote years relative to
+the first birth. I estimate
+\begin{equation}
+Y_{it} = \sum_{k \neq -2} \beta_k \mathbf{1}[t = k]
+  + \gamma T_i + \sum_{k \neq -2} \delta_k \, \mathbf{1}[t = k]\, T_i
+  + \mu_{s(i)} + \mu_{a(i)} + \mu_{y(i)} + \varepsilon_{it},
+\label{eq:twins-gap}
+\end{equation}
+with fixed effects for state, age and survey year, the matching weights of
+Appendix~\ref{app:acs-pseudo-panel}, and standard errors clustered by ACS
+household. The coefficient $\delta_k$ is the difference between twin and
+single-birth mothers in the change of the outcome from year $-2$ to year $k$.
+Under the assumption that a twin birth affects housing only through the number
+of children, the ratio of $\delta_k$ for housing to $\delta_k$ for the number
+of children is the housing response to one more child at year $k$. I also
+report a pooled two-stage least squares estimate, in which the number of
+children after the birth, $N_{it}\mathbf{1}[t \ge 0]$, is instrumented by
+$T_i \mathbf{1}[t \ge 0]$, controlling for the terms of
+\eqref{eq:twins-gap} in $T_i$ before the birth.
+
+I report two samples. The main sample keeps women who are the householder,
+the householder's spouse or the householder's unmarried partner, so that
+rooms and tenure describe the woman's own household; the second keeps all
+women.
+
+\subsubsection*{Results.}
+Figure~\ref{fig:twins-children-rooms} plots $\delta_k$ for the number of
+children and for rooms. Before the birth, both differences are close to zero:
+the rooms difference stays below 0.04 in absolute value between years $-5$
+and $-1$. At the birth, twin mothers have 1.06 more children than
+single-birth mothers. The difference narrows as single-birth mothers have a
+second child, to 0.73 three years after the birth and 0.65 after ten years,
+but it does not disappear: ten years after the birth, twin mothers are
+37 percentage points more likely to have two or more children, and
+18 points more likely to have three or more. Rooms follow the number of
+children. The rooms difference is 0.28 at the birth, 0.39 three years after
+and 0.36 after ten years. The housing gap thus persists because the gap in
+children persists.
+
+Table~\ref{tab:twins-pseudo-panel} reports the estimates. Between the year
+before the birth and three years after, rooms increase by 0.35 more for twin
+mothers than for single-birth mothers, and bedrooms by 0.19 more. The pooled
+two-stage least squares estimate is 0.48 rooms per additional child,
+0.28 bedrooms, and 4.7 percentage points in the probability of living in an
+owner-occupied home. The estimates for all women are close, at 0.50 rooms per
+child.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{twins_pseudo_panel_children_rooms.pdf}
+\caption{Twin and single first births, ACS matched pseudo-panel}
+\label{fig:twins-children-rooms}
+\par\medskip
+\begin{minipage}{0.95\linewidth}
+\footnotesize Note: The figure plots $\delta_k$ from
+equation~\eqref{eq:twins-gap}: the difference between mothers with a twin
+first birth and mothers with a single first birth in the change of the
+outcome from two years before the first birth. Left: number of own children
+living with the mother. Right: rooms, top-coded at nine. ACS one-year files,
+2005--2019, women in the matched pseudo-panel. Bars are 95 percent confidence
+intervals with standard errors clustered by ACS household.
+\end{minipage}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{Housing response to an additional child, twin first births}
+\label{tab:twins-pseudo-panel}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Twin minus single, year $+3$ vs.\ $-1$}
+ & \multicolumn{3}{c}{Per additional child, 2SLS} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}
+ & Children & Rooms & Rooms & Bedrooms & Owner-occupied (pp) \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{Householder, spouse or partner}} \\
+All ages      & 0.73 & 0.35 & 0.48 & 0.28 & 4.7 \\
+              & (0.01) & (0.04) & (0.03) & (0.02) & (0.9) \\
+First birth at 25--29 & 0.74 & 0.15 & 0.24 & 0.16 & $-0.1$ \\
+              & (0.02) & (0.08) & (0.06) & (0.03) & (1.7) \\
+First birth at 30--34 & 0.67 & 0.33 & 0.52 & 0.31 & 4.6 \\
+              & (0.02) & (0.07) & (0.05) & (0.03) & (1.4) \\
+First birth at 35--45 & 0.81 & 0.51 & 0.53 & 0.31 & 5.9 \\
+              & (0.02) & (0.08) & (0.05) & (0.03) & (1.3) \\
+\addlinespace
+\multicolumn{6}{@{}l}{\textit{All women}} \\
+All ages      & 0.75 & 0.40 & 0.50 & 0.29 & 5.2 \\
+              & (0.01) & (0.04) & (0.03) & (0.02) & (0.8) \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\begin{minipage}{0.97\linewidth}
+\footnotesize Note: Columns (1) and (2) report $\delta_3 - \delta_{-1}$ from
+equation~\eqref{eq:twins-gap} for the number of own children in the household
+and for rooms. Columns (3) to (5) report the pooled two-stage least squares
+estimate, with the number of children after the first birth instrumented by
+the twin indicator after the birth. Twin first births: 3,089 in the
+householder, spouse or partner sample (857, 1,147 and 1,085 by age group) and
+3,300 among all women. The first-stage $F$ statistic is about 24,700 in the
+main sample. Standard errors in parentheses, clustered by ACS household.
+\end{minipage}
+\end{table}
+
+\subsubsection*{Age at the first birth.}
+The response rises with the mother's age at the first birth.
+Figure~\ref{fig:twins-age} and Table~\ref{tab:twins-pseudo-panel} show it.
+An additional child raises rooms by 0.24 when the first birth comes at 25 to
+29, and by 0.52 to 0.53 when it comes at 30 or later, with similar gaps in
+the number of children across groups. Two explanations are consistent with
+this pattern. Twin births are more frequent after fertility treatment, which
+is more common among older and wealthier women, so older twin mothers may
+differ from older single-birth mothers in income or wealth. Alternatively,
+younger families may be less able to adjust housing after an additional
+child, for example because they rent or have lower incomes. The data do not
+separate the two.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.62\linewidth]{twins_pseudo_panel_rooms_by_age.pdf}
+\caption{Rooms, twin minus single first births, by age at the first birth}
+\label{fig:twins-age}
+\par\medskip
+\begin{minipage}{0.95\linewidth}
+\footnotesize Note: The figure plots $\delta_k$ from
+equation~\eqref{eq:twins-gap} for rooms, separately by the mother's age at the
+first birth, in the householder, spouse or partner sample. The matched
+childless women carry the age at first birth of the mother they are matched
+to. Bars are 95 percent confidence intervals.
+\end{minipage}
+\end{figure}
+
+\subsubsection*{Limits.}
+Three limits qualify these estimates. First, the pre-birth comparison is
+between matched counterparts, not the mothers themselves, so a flat
+difference before the birth shows that the matched counterparts of twin and
+single-birth mothers had similar housing paths, not that the mothers did. Second, the twin indicator is a proxy
+that also counts closely spaced siblings and requires both children to live
+with the mother. Third, a twin birth also brings the second child forward for
+mothers who would have had one later, so the ratio at later years combines
+the effect of an additional child with that of its earlier arrival. The
+pooled estimate averages over years zero to ten and is the one I use.
