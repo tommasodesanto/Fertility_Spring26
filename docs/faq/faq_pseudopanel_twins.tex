@@ -1,0 +1,99 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{enumitem}
+\setlist{itemsep=2pt, topsep=3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\pagestyle{plain}
+\newcommand{\q}[1]{\vspace{8pt}\textbf{#1}\par}
+\begin{document}
+
+{\Large\textbf{Job market FAQ: ACS pseudo-panel and twins}}\par
+Insert for the FAQ, 14 December 2026. Each answer is what I would say out loud.
+The ACS event-study numbers match Appendix A1 of the current draft. The
+twins-in-the-pseudo-panel numbers come from the 11 December runs and are not
+in the draft yet.
+
+\section*{Empirics in the ACS}
+
+\q{Your PSID sample is small. Do you see the same thing in bigger data?}
+Yes. I check it in the ACS, which surveys about three million people a year.
+The ACS has no panel, so I use Kleven's pseudo-event study. I date the first
+birth from the age of the oldest child at home. For the years before the
+birth, I match each new mother to childless women observed one to five years
+earlier who were then her age and share her education, marital status, race
+and state. Because rooms and tenure describe the home, I keep women who are
+the householder, the spouse or the partner, as in the PSID. From the year
+before the birth to three years after, rooms rise by 0.59 and ownership by
+4.6 points. Before the birth the path is flat.
+
+References:
+\begin{itemize}
+\item Kleven (2025), ``The Geography of Child Penalties and Gender Norms: A
+Pseudo-Event Study Approach'': the design, built for earnings and
+employment; it reproduces panel event studies.
+\item Appendix A1, Table ``Housing around the first birth, ACS
+pseudo-panel'': 0.59 rooms (0.008), 0.41 bedrooms, 4.6 points of ownership.
+\end{itemize}
+
+\q{Why is the ACS number smaller than the PSID one, 0.6 against 1.4?}
+They measure different things. The PSID follows the same parents over time
+and compares three to four years after the birth with two to three years
+before. The ACS compares mothers after the birth with different, matched
+women before it, and compares three years after with one year before. When
+I keep first births at 30 to 45, closer to the PSID parents, the ACS rise is
+0.79. I read the ACS as confirming the direction and the timing, not as a
+second estimate of the level.
+
+\q{Why do you restrict to householders, spouses and partners?}
+Because rooms and tenure describe the home, not the person. A 22-year-old
+who lives with her parents reports her parents' house. In the matched data,
+8.5\% of the women standing in for the year before the birth live as the
+householder's child, in homes with 6.35 rooms against 5.17 for
+householders. Keeping everyone, rooms rise by 0.49 and there is a spurious
+rise before the birth. With the restriction the rise is 0.59 and the
+pre-trend is flat. Kleven does not need this, because earnings belong to the
+person.
+
+\q{Is any of this causal?}
+The event study is descriptive. For a causal number I use twin first births.
+A woman whose first birth is twins has two children at once, which she did
+not choose. Comparing twin and single first births inside the same
+pseudo-panel, the matched women before the birth look the same, and after
+the birth twin mothers have about 0.35 more rooms. Scaling by the extra
+children, one more child adds about half a room: 0.48 rooms, 0.28 bedrooms
+and 4.7 points of ownership. A simple cross-section of twin and non-twin
+mothers gives the same half a room.
+
+References:
+\begin{itemize}
+\item Kleven, Landais and S{\o}gaard (2019, AEJ: Applied): compare their
+event-study child penalties with an instrumental-variable estimate based on
+the sex of the first two children.
+\end{itemize}
+
+\q{Aren't twin mothers different, because of IVF?}
+Possibly, and I say so. The effect is larger for older mothers: about half a
+room per child for first births at 30 or later, against a quarter of a room
+at 25 to 29. That could be fertility treatment, which older and richer women
+use more, or younger families finding it harder to move. I cannot separate
+the two, so I use the twins as a check on the size of the effect, not as my
+main moment.
+
+\q{Does the gap between twin and single mothers fade?}
+No, and the reason is simple: single-birth mothers only partly catch up. Ten
+years after the birth, twin mothers still have 0.65 more children at home,
+and the rooms gap stays at about 0.35. The ownership gap is largest at the
+birth, about 6 points, and about 3 points later.
+
+\section*{What not to say}
+\begin{itemize}
+\item Do not quote the twin estimate at child age five (1.10 rooms). It
+divides by a small first stage and also picks up the earlier timing of the
+second child.
+\item Do not use the same-sex instrument. Its sign is wrong in the ACS.
+\end{itemize}
+
+\end{document}
